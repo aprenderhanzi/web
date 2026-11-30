@@ -459,3 +459,9 @@ button, a, .tile, .opt, .chip, .seg button, .tab { touch-action: manipulation; -
 .ex-zh { font: 400 20px/1.4 var(--hanzi); }
 .ex-py { font-size: 12px; color: var(--mute); }
 .ex-es { font-size: 14px; margin-top: 2px; }
+.hsk-sec { margin-top: 18px; }
+.hsk-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin-bottom: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.hsk-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hsk-info strong { font-size: 18px; }
+.hsk-info .mute { font-size: 12.5px; }
+.hsk-sec .seg.scope { margin: 6px 0 12px; }

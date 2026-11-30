@@ -1,5 +1,5 @@
 // Service worker: funciona sin conexión. Todo es del mismo origen (sin terceros).
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CORE = `core-${VERSION}`;
 const DATA = `data-${VERSION}`;
 const SHELL = [
@@ -7,7 +7,7 @@ const SHELL = [
   'js/main.js', 'js/ui.js', 'js/data.js', 'js/store.js', 'js/crypto.js', 'js/srs.js', 'js/pinyin.js', 'js/components.js', 'js/strokes.js', 'js/sound.js', 'js/confetti.js', 'js/views/words.js',
   'js/views/search.js', 'js/views/char.js', 'js/views/collections.js', 'js/views/practice.js', 'js/views/stats.js', 'js/views/settings.js',
   'vendor/hanzi-writer.min.js', 'vendor/hanzilookup.min.js', 'vendor/ts-fsrs.mjs',
-  'data/dict.json', 'data/words.json', 'data/es.json',
+  'data/dict.json', 'data/words.json', 'data/es.json', 'data/hsk.json',
 ];
 
 self.addEventListener('install', (e) => {

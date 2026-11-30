@@ -3,6 +3,45 @@ import { search, hanOf, hasHan, entry, D, loadWords, loadLex, hasWordRun, wordRu
 import { S, save, createCollection, getCollection } from '../store.js';
 import { tile, wordTile, bar } from '../components.js';
 import { mastery, charLevel, dueCards, FACETS, hasCards } from '../srs.js';
+import { sfx } from '../sound.js';
+
+let hskP = null;
+const loadHsk = () => (hskP ||= fetch('data/hsk.json').then((r) => r.json()));
+const hskName = (v, n) => `HSK ${n} (${v === '2' ? '2.0' : '3.0'})`;
+
+/** Colecciones ya hechas: HSK 1-6 (listas 2.0 y 3.0). */
+function hskSection(redraw) {
+  let ver = sessionStorage.getItem('hskv') || '2';
+  const box = h('section', { class: 'sec hsk-sec' });
+  const draw = (data) => {
+    const seg = h('div', { class: 'seg scope' },
+      ...['2', '3'].map((v) => h('button', { class: 'lab ' + (ver === v ? 'on' : ''), type: 'button', onclick: () => { ver = v; sessionStorage.setItem('hskv', v); draw(data); } }, h('span', { class: 'lbl' }, v === '2' ? 'HSK 2.0 (clásico)' : 'HSK 3.0 (nuevo)'))));
+    const create = (n, quiet) => {
+      const name = hskName(ver, n);
+      let c = S.state.collections.find((x) => x.name === name);
+      if (c) return c;
+      const prev = S.state.active;
+      c = createCollection(name);
+      S.state.active = prev;
+      c.chars = data[ver][n].c.slice(); c.words = data[ver][n].w.slice();
+      save();
+      if (!quiet) { sfx.pop(); toast(`Creada «${name}»`); }
+      return c;
+    };
+    const rows = [1, 2, 3, 4, 5, 6].map((n) => {
+      const d = data[ver][n];
+      const ex = S.state.collections.find((x) => x.name === hskName(ver, n));
+      return h('div', { class: 'hsk-card' },
+        h('div', { class: 'hsk-info' }, h('strong', {}, 'HSK ' + n), h('span', { class: 'mute' }, `${d.c.length} caracteres · ${d.w.length} palabras`)),
+        ex ? h('a', { class: 'ibtn lab', href: '#/c/' + ex.id }, icon('next', 20), h('span', { class: 'lbl' }, 'Abrir'))
+           : iconBtn('plus', 'Crear', () => { create(n); redraw(); }, 'primary'));
+    });
+    const all = iconBtn('layers', 'Crear las 6', () => { for (let n = 1; n <= 6; n++) create(n, true); sfx.pop(); toast('Creadas las 6 colecciones'); redraw(); });
+    box.replaceChildren(h('h3', {}, 'Colecciones HSK listas'), seg, ...rows, h('div', { class: 'row center' }, all));
+  };
+  loadHsk().then(draw).catch(() => {});
+  return box;
+}
 
 function stats(c) {
   const all = [...c.chars, ...(c.words || [])];
@@ -16,7 +55,7 @@ export async function list(root) {
   const head = h('div', { class: 'row between' }, h('h2', { class: 'title' }, icon('layers')),
     iconBtn('plus', 'Nueva', async () => { const n = await askText('Nombre'); if (n) { const c = createCollection(n); location.hash = '#/c/' + c.id; } }, 'primary'));
   root.append(head);
-  if (!S.state.collections.length) { root.append(h('p', { class: 'empty' }, '∅')); return; }
+  const redraw = () => { root.replaceChildren(); list(root); };
   const grid = h('div', { class: 'cards' });
   for (const c of S.state.collections) {
     const st = stats(c);
@@ -26,7 +65,8 @@ export async function list(root) {
       bar(st.avg, 'r' + Math.round(st.avg * 4)),
       st.due ? h('span', { class: 'badge' }, st.due) : null));
   }
-  root.append(grid);
+  if (S.state.collections.length) root.append(grid);
+  root.append(hskSection(redraw));
 }
 
 export async function detail(root, id) {
