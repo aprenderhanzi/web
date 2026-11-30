@@ -5,7 +5,7 @@ import { dayKey } from './ui.js';
 
 export { Rating, State };
 export const FACETS = ['p', 'm', 'w']; // p: carácter→pinyin · m: pinyin+significado→carácter · w: escribir
-export const FACET_NAMES = { p: '拼', m: '义', w: '写' };
+export const FACET_NAMES = { p: 'Pinyin', m: 'Significado', w: 'Escritura' };
 
 let engine = null, engineR = null;
 const fs = () => {

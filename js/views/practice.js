@@ -1,5 +1,5 @@
 import { h, icon, iconBtn, pyEl, shortDef, shuffle, toast, dayKey } from '../ui.js';
-import { D, entry, primaryPinyin, similar, allowed, charDataLoader, cssVar, prefetchStrokes } from '../data.js';
+import { D, entry, primaryPinyin, similar, allowed, charDataLoader, cssVar, prefetchStrokes, defText } from '../data.js';
 import { S, save, getCollection } from '../store.js';
 import { parseSyllable, withTone } from '../pinyin.js';
 import { linkTo, bar } from '../components.js';
@@ -23,7 +23,7 @@ export async function render(root, id) {
 
   function draw() {
     chips.replaceChildren(
-      h('button', { class: 'chip' + (!scopeId ? ' on' : ''), type: 'button', onclick: () => (location.hash = '#/p') }, icon('layers', 15), '∗'),
+      h('button', { class: 'chip' + (!scopeId ? ' on' : ''), type: 'button', onclick: () => (location.hash = '#/p') }, icon('layers', 15), 'Todo'),
       ...cols.map((c) => h('button', { class: 'chip' + (c.id === scopeId ? ' on' : ''), type: 'button', onclick: () => (location.hash = '#/p/' + c.id) }, c.name)));
     facetRow.replaceChildren(...FACETS.map((f) => h('button', { class: facets.includes(f) ? 'on' : '', type: 'button', title: f, onclick: () => {
       const i = facets.indexOf(f);
@@ -35,9 +35,9 @@ export async function render(root, id) {
     const fresh = chars.filter((c) => !hasCards(c));
     const newAvail = Math.max(0, Math.min(fresh.length, S.state.settings.newPerDay - introducedToday()));
     info.replaceChildren(
-      h('div', { class: 'stat' }, h('b', {}, due), h('small', {}, '↺')),
-      h('div', { class: 'stat' }, h('b', {}, newAvail), h('small', {}, '新')),
-      h('div', { class: 'stat' }, h('b', {}, chars.length), h('small', {}, '∑')));
+      h('div', { class: 'stat' }, h('b', {}, due), h('small', {}, 'Repasos')),
+      h('div', { class: 'stat' }, h('b', {}, newAvail), h('small', {}, 'Nuevos')),
+      h('div', { class: 'stat' }, h('b', {}, chars.length), h('small', {}, 'Total')));
     start.disabled = due + newAvail === 0;
     start.classList.toggle('dim', start.disabled);
   }
@@ -139,8 +139,8 @@ function runSession(root, queue, facets, onExit) {
     const dueAfter = dueCards([...new Set(queue.map((q) => q.ch))], facets, Date.now() + 86400000, 0).length;
     stage.append(h('div', { class: 'summary' },
       h('div', { class: 'big-num' }, acc + '%'),
-      h('div', { class: 'row center gap' }, h('span', { class: 'stat' }, h('b', {}, done), h('small', {}, '✓')), h('span', { class: 'stat' }, h('b', {}, newlyLearned.size), h('small', {}, '新')),
-        h('span', { class: 'stat' }, h('b', {}, Math.round(ms / 1000) + 's'), h('small', {}, '⏱'))),
+      h('div', { class: 'row center gap' }, h('span', { class: 'stat' }, h('b', {}, done), h('small', {}, 'Hechos')), h('span', { class: 'stat' }, h('b', {}, newlyLearned.size), h('small', {}, 'Nuevos')),
+        h('span', { class: 'stat' }, h('b', {}, Math.round(ms / 1000) + 's'), h('small', {}, 'Tiempo'))),
       h('div', { class: 'grid small' }, ...[...newlyLearned].slice(0, 24).map((c) => h('a', { class: 'tile lv-learning', href: linkTo(c) }, h('span', { class: 'tile-main' }, h('span', { class: 'hz' }, c))))),
       h('div', { class: 'row center' }, iconBtn('check', 'OK', onExit, 'primary big'))));
     counter.textContent = '';
@@ -164,8 +164,8 @@ function introCard(stage, item, next) {
   box.addEventListener('click', () => { clearTimeout(tm); loop(); });
   stage.append(h('div', { class: 'intro' }, box,
     h('div', { class: 'readings' }, ...e.p.map((p) => pyEl(p, S.state.settings.tones))),
-    h('p', { class: 'def' }, shortDef(e.d, 90)),
-    e.cp.length ? h('div', { class: 'ids' }, ...e.cp.map((c) => h('span', { class: 'comp' }, c, h('small', {}, shortDef(entry(c)?.d, 14))))) : null,
+    h('p', { class: 'def' }, shortDef(defText(e), 90)),
+    e.cp.length ? h('div', { class: 'ids' }, ...e.cp.map((c) => h('span', { class: 'comp' }, c, h('small', {}, shortDef(defText(entry(c)), 14))))) : null,
     h('div', { class: 'row center' }, iconBtn('next', 'Siguiente', next, 'primary big'))));
   return {
     cleanup() { clearTimeout(tm); },
@@ -186,7 +186,7 @@ function testCard(stage, item, report, advance) {
     const opts = isP ? pinOptions(e) : charOptions(e);
     const prompt = isP
       ? h('div', { class: 'prompt hz-big' }, e.c)
-      : h('div', { class: 'prompt' }, h('div', { class: 'readings' }, pyEl(e.p[0], S.state.settings.tones)), h('p', { class: 'def' }, shortDef(e.d, 60)));
+      : h('div', { class: 'prompt' }, h('div', { class: 'readings' }, pyEl(e.p[0], S.state.settings.tones)), h('p', { class: 'def' }, shortDef(defText(e), 60)));
     const grid = h('div', { class: 'options' + (isP ? '' : ' hz') });
     const fb = h('div', { class: 'feedback' });
     let answered = false;
@@ -219,7 +219,7 @@ function testCard(stage, item, report, advance) {
       const res = { ok: isOk, rating, tms, errs };
       report(res);
       fb.append(h('div', { class: 'fb-main ' + (isOk ? 'good' : 'bad') }, icon(isOk ? 'check' : 'x', 26)),
-        h('div', { class: 'fb-detail' }, h('a', { class: 'hz-mid', href: linkTo(e.c) }, e.c), ...e.p.map((p) => pyEl(p, S.state.settings.tones)), h('span', { class: 'mute' }, shortDef(e.d, 50))));
+        h('div', { class: 'fb-detail' }, h('a', { class: 'hz-mid', href: linkTo(e.c) }, e.c), ...e.p.map((p) => pyEl(p, S.state.settings.tones)), h('span', { class: 'mute' }, shortDef(defText(e), 50))));
       if (isOk) timer = setTimeout(() => advance(), 900);
       else fb.append(nextBtn);
     }
@@ -250,7 +250,7 @@ function writeCard(stage, item, e, t0, report, advance0) {
     outlineColor: cssVar('--outline'), drawingColor: cssVar('--ink'), highlightColor: cssVar('--accent'), drawingWidth: 14, strokeAnimationSpeed: 1.3, delayBetweenStrokes: 200, charDataLoader,
   });
   stage.append(h('div', { class: 'test write' }, h('span', { class: 'facet-tag' }, FACET_NAMES.w),
-    h('div', { class: 'prompt' }, h('div', { class: 'readings' }, ...e.p.map((p) => pyEl(p, S.state.settings.tones))), h('p', { class: 'def' }, shortDef(e.d, 60))),
+    h('div', { class: 'prompt' }, h('div', { class: 'readings' }, ...e.p.map((p) => pyEl(p, S.state.settings.tones))), h('p', { class: 'def' }, shortDef(defText(e), 60))),
     box, h('div', { class: 'row center gap' }, hintBtn, giveBtn), fb));
   const mistakesByStroke = {};
   const strokeCount = e.n;

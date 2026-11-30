@@ -43,7 +43,7 @@ export async function detail(root, id) {
   // renombrar / borrar
   title.addEventListener('click', async () => { const n = await askText('Nombre', c.name); if (n) { c.name = n; title.textContent = n; save(); } });
 
-  const q = h('input', { class: 'inp', type: 'search', placeholder: '+  pinyin · 汉字 · abc', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'añadir' });
+  const q = h('input', { class: 'inp', type: 'search', placeholder: '+  pinyin · 汉字 · español', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'añadir' });
   const results = h('div', { class: 'grid' });
   const counts = h('div', { class: 'levels' });
   const members = h('div', { class: 'grid' });

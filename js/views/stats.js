@@ -28,8 +28,8 @@ export async function render(root) {
   const matureN = studied.filter((c) => charLevel(c) === 'mature').length;
   const kpi = (v, l, cls = '') => h('div', { class: 'kpi ' + cls }, h('b', {}, v), h('small', {}, l));
   root.append(h('div', { class: 'kpis' },
-    kpi(studied.length, '字'), kpi(matureN, '熟'), kpi(Math.round(ret30 * 100) + '%', '↺ 30d'),
-    kpi(streak(), '连'), kpi(today.n, '今')));
+    kpi(studied.length, 'Caracteres'), kpi(matureN, 'Dominados'), kpi(Math.round(ret30 * 100) + '%', 'Retención 30d'),
+    kpi(streak(), 'Racha'), kpi(today.n, 'Hoy')));
 
   // ---------- actividad (calendario) ----------
   const weeks = 18;
@@ -96,14 +96,14 @@ export async function render(root) {
       const n = tn[a + '>' + b] || 0;
       return h('td', { style: { '--a': (n / tmax).toFixed(2) }, title: n }, n || '');
     })));
-    conf.append(h('div', { class: 'conf-block' }, h('small', { class: 'mute' }, '声 ↓ esperado → elegido'), tb));
+    conf.append(h('div', { class: 'conf-block' }, h('small', { class: 'mute' }, 'Tonos: esperado ↓ → elegido'), tb));
   }
   const kinds = st.errs.kind, ktot = Object.values(kinds).reduce((a, b) => a + b, 0);
   if (ktot) conf.append(h('div', { class: 'conf-block' }, ...Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) =>
     h('div', { class: 'mrow' }, h('span', { class: 'fl wide' }, k), bar(n / ktot, 'r2'), h('span', { class: 'mute' }, n)))));
   // pares de caracteres
   const pairs = Object.entries(st.errs.chars).sort((a, b) => b[1] - a[1]).slice(0, 8);
-  if (pairs.length) conf.append(h('div', { class: 'conf-block' }, h('small', { class: 'mute' }, '义 correcto → elegido'), h('div', { class: 'pairs' }, ...pairs.map(([k, n]) => {
+  if (pairs.length) conf.append(h('div', { class: 'conf-block' }, h('small', { class: 'mute' }, 'Significado: correcto → elegido'), h('div', { class: 'pairs' }, ...pairs.map(([k, n]) => {
     const [a, b] = [...k.split('>')];
     return h('div', { class: 'pair' }, h('a', { href: linkTo(a), class: 'hz' }, a), h('span', { class: 'arrow' }, '→'), h('a', { href: linkTo(b), class: 'hz bad' }, b), h('small', {}, '×' + n));
   }))));
@@ -117,7 +117,7 @@ export async function render(root) {
         ...Array.from({ length: Math.max(e?.n || 0, arr.length) }, (_, i) => { const v = arr[i] || 0; const hh = Math.round((v / m) * hgt); return svg('rect', { x: i * (w + 2), y: hgt - Math.max(hh, 1), width: w, height: Math.max(hh, 1), rx: 2, class: v ? 'sb on' : 'sb' }, svg('title', {}, `#${i + 1}: ${v}`)); }));
       return h('div', { class: 'srow' }, h('a', { class: 'hz', href: linkTo(c) }, c), g);
     });
-    conf.append(h('div', { class: 'conf-block' }, h('small', { class: 'mute' }, '写 trazos con más fallos (nº de trazo)'), ...rowsEl));
+    conf.append(h('div', { class: 'conf-block' }, h('small', { class: 'mute' }, 'Escritura: trazos con más fallos (nº de trazo)'), ...rowsEl));
   }
   // sanguijuelas
   const leeches = cardEntries.filter(([, c]) => c.lapses >= 3).sort((a, b) => b[1].lapses - a[1].lapses).slice(0, 10);
@@ -141,7 +141,7 @@ function renderGraphSection(root, studied) {
     memoK.set(c, v);
     return v;
   };
-  const gsec = h('section', { class: 'sec' }, h('h3', {}, '部件 · grafo'));
+  const gsec = h('section', { class: 'sec' }, h('h3', {}, 'Componentes · grafo'));
   const scopeRow = h('div', { class: 'chips' });
   const holder = h('div', { class: 'graph' });
   gsec.append(scopeRow, holder);

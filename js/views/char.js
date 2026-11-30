@@ -1,10 +1,10 @@
 import { h, icon, iconBtn, pyEl, toast, askText, fmtDate } from '../ui.js';
-import { D, entry, loadWords, wordKey, similar, rankTier, charDataLoader, cssVar, allowed } from '../data.js';
+import { D, entry, loadWords, wordKey, similar, rankTier, charDataLoader, cssVar, allowed, defOf, defText, hintOf, wordGloss } from '../data.js';
 import { S, save, createCollection, toggleInCollection } from '../store.js';
 import { tile, linkTo, bar } from '../components.js';
 import { FACETS, FACET_NAMES, getCard, retr, mastery } from '../srs.js';
 
-const TYPES = { pictophonetic: '形声', ideographic: '会意', pictographic: '象形' };
+const TYPES = { pictophonetic: 'Pictofonético', ideographic: 'Ideográfico', pictographic: 'Pictográfico' };
 const LAYOUT = { '⿰': '⿰', '⿱': '⿱', '⿲': '⿲', '⿳': '⿳', '⿴': '⿴', '⿵': '⿵', '⿶': '⿶', '⿷': '⿷', '⿸': '⿸', '⿹': '⿹', '⿺': '⿺', '⿻': '⿻' };
 
 export async function render(root, ch) {
@@ -17,7 +17,7 @@ export async function render(root, ch) {
   root.append(h('div', { class: 'row between' }, back, h('span', { class: 'mute' }, e.f ? '#' + e.f : '')));
 
   // --- escritura animada ---
-  const box = h('div', { class: 'writer', title: '↻' });
+  const box = h('div', { class: 'writer', title: 'Repetir' });
   const msg = h('div', { class: 'writer-msg' });
   const writer = window.HanziWriter.create(box, ch, {
     width: 240, height: 240, padding: 14, showOutline: true, showCharacter: false,
@@ -33,7 +33,7 @@ export async function render(root, ch) {
   box.addEventListener('click', () => { if (!quizzing) { clearTimeout(timer); writer.cancelQuiz?.(); loop(); } });
   loop();
 
-  const quizBtn = iconBtn('pen', '写', () => {
+  const quizBtn = iconBtn('pen', 'Practicar el trazo', () => {
     if (quizzing) { stopQuiz(); return; }
     quizzing = true; clearTimeout(timer); quizBtn.classList.add('on'); msg.textContent = '';
     writer.hideCharacter(); writer.showOutline();
@@ -47,18 +47,19 @@ export async function render(root, ch) {
     quizzing = false; quizBtn.classList.remove('on'); msg.textContent = '';
     writer.cancelQuiz(); writer.hideCharacter(); loop();
   }
-  root.append(h('div', { class: 'center-col' }, box, msg, h('div', { class: 'row center gap' }, iconBtn('replay', '↻', () => { if (!quizzing) { clearTimeout(timer); loop(); } }), quizBtn)));
+  root.append(h('div', { class: 'center-col' }, box, msg, h('div', { class: 'row center gap' }, iconBtn('replay', 'Repetir animación', () => { if (!quizzing) { clearTimeout(timer); loop(); } }), quizBtn)));
 
   // --- lectura / significado ---
   root.append(h('div', { class: 'readings' }, ...e.p.map((p) => pyEl(p, S.state.settings.tones))));
-  root.append(h('p', { class: 'def' }, e.d || '—'));
+  const df = defOf(e);
+  root.append(h('p', { class: 'def' }, df.t || '—', df.en ? h('span', { class: 'en-tag', title: 'Sin traducir todavía' }, 'EN') : null));
 
   // --- metadatos ---
   const meta = h('div', { class: 'chips' });
-  meta.append(h('span', { class: 'pill' }, `${e.n}`, h('small', {}, '画')));
+  meta.append(h('span', { class: 'pill' }, `${e.n}`, h('small', {}, 'trazos')));
   if (e.f) meta.append(h('span', { class: 'pill tier' + rankTier(e.f) }, '#' + e.f));
-  if (e.r && e.r !== ch) { const re = entry(e.r); meta.append(h('a', { class: 'pill', href: linkTo(e.r), title: re?.d || '' }, h('small', {}, '部'), e.r)); }
-  if (e.v) meta.append(h('a', { class: 'pill', href: linkTo(e.v) }, h('small', {}, e.k === 'T' ? '简' : '繁'), e.v));
+  if (e.r && e.r !== ch) { const re = entry(e.r); meta.append(h('a', { class: 'pill', href: linkTo(e.r), title: defText(re) }, h('small', {}, 'radical'), e.r)); }
+  if (e.v) meta.append(h('a', { class: 'pill', href: linkTo(e.v) }, h('small', {}, e.k === 'T' ? 'simpl.' : 'trad.'), e.v));
   root.append(meta);
 
   // --- colecciones ---
@@ -76,19 +77,19 @@ export async function render(root, ch) {
   const cards = FACETS.map((f) => [f, getCard(ch, f)]).filter(([, c]) => c);
   if (cards.length) {
     const m = mastery(ch);
-    const sec = h('section', { class: 'sec' }, h('h3', {}, '◐'));
+    const sec = h('section', { class: 'sec' }, h('h3', {}, 'Dominio'));
     for (const [f, c] of cards) {
       const r = c.state === 0 ? 0 : retr(c);
       sec.append(h('div', { class: 'mrow' }, h('span', { class: 'fl' }, FACET_NAMES[f]), bar(r, 'r' + Math.round(r * 4)),
         h('span', { class: 'mute' }, c.state === 0 ? '·' : Math.round(r * 100) + '% · ' + fmtDate(c.due))));
     }
-    if (m != null) sec.append(h('div', { class: 'mrow' }, h('span', { class: 'fl' }, 'Σ'), bar(m, 'r' + Math.round(m * 4)), h('span', { class: 'mute' }, Math.round(m * 100) + '%')));
+    if (m != null) sec.append(h('div', { class: 'mrow' }, h('span', { class: 'fl' }, 'Total'), bar(m, 'r' + Math.round(m * 4)), h('span', { class: 'mute' }, Math.round(m * 100) + '%')));
     root.append(sec);
   }
 
   // --- componentes y etimología ---
   if (e.cp.length || e.e) {
-    const sec = h('section', { class: 'sec' }, h('h3', {}, '部件'));
+    const sec = h('section', { class: 'sec' }, h('h3', {}, 'Componentes'));
     if (e.i) {
       const parts = [...e.i].filter((c) => !LAYOUT[c] && c !== '？');
       sec.append(h('div', { class: 'ids' }, ...parts.flatMap((c, i) => [i ? h('span', { class: 'idc' }, '+') : null, entry(c) ? h('a', { href: linkTo(c) }, c) : h('span', {}, c)])));
@@ -100,10 +101,11 @@ export async function render(root, ch) {
       const [type, hint, ph, sem] = e.e;
       const et = h('div', { class: 'etym' }, h('span', { class: 'pill' }, TYPES[type] || type));
       if (type === 'pictophonetic') {
-        if (sem) et.append(h('span', { class: 'pill' }, h('small', {}, '义'), sem));
-        if (ph) et.append(h('span', { class: 'pill' }, h('small', {}, '音'), ph));
+        if (sem) et.append(h('span', { class: 'pill' }, h('small', {}, 'significado'), sem));
+        if (ph) et.append(h('span', { class: 'pill' }, h('small', {}, 'sonido'), ph));
       }
-      if (hint) et.append(h('p', { class: 'hint' }, hint));
+      const hint2 = hintOf(e);
+      if (hint2) et.append(h('p', { class: 'hint' }, hint2));
       sec.append(et);
     }
     root.append(sec);
@@ -114,19 +116,19 @@ export async function render(root, ch) {
   root.append(wordsSec);
   loadWords().then((W) => {
     if (dead) return;
-    const ws = W[wordKey(e)];
-    if (!ws || !ws.length) return;
-    wordsSec.append(h('h3', {}, '词'));
-    for (const [s, t, py, g] of ws) {
-      wordsSec.append(h('div', { class: 'word' }, h('span', { class: 'hzw' }, script === 't' ? t : s), h('span', { class: 'mute' }, py), h('span', { class: 'gloss' }, g)));
+    const ws = (W[wordKey(e)] || []).filter(([s]) => wordGloss(s));
+    if (!ws.length) return;
+    wordsSec.append(h('h3', {}, 'Palabras'));
+    for (const [s, t, py] of ws) {
+      wordsSec.append(h('div', { class: 'word' }, h('span', { class: 'hzw' }, script === 't' ? t : s), h('span', { class: 'mute' }, py), h('span', { class: 'gloss' }, wordGloss(s))));
     }
   });
 
   // --- parecidos y donde aparece ---
   const sims = similar(e, script);
-  if (sims.length) root.append(h('section', { class: 'sec' }, h('h3', {}, '≈'), h('div', { class: 'grid small' }, ...sims.map((x) => tile(x, { add: true })))));
+  if (sims.length) root.append(h('section', { class: 'sec' }, h('h3', {}, 'Parecidos'), h('div', { class: 'grid small' }, ...sims.map((x) => tile(x, { add: true })))));
   const par = (D.parents.get(ch) || []).filter((x) => x.p.length && allowed(x, script)).slice(0, 18);
-  if (par.length) root.append(h('section', { class: 'sec' }, h('h3', {}, '⊂'), h('div', { class: 'grid small' }, ...par.map((x) => tile(x, { add: true })))));
+  if (par.length) root.append(h('section', { class: 'sec' }, h('h3', {}, 'Aparece en'), h('div', { class: 'grid small' }, ...par.map((x) => tile(x, { add: true })))));
 
   return () => { dead = true; clearTimeout(timer); try { writer.cancelQuiz(); } catch {} };
 }

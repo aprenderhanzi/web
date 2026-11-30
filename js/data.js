@@ -1,11 +1,18 @@
 // Carga y consulta del diccionario (todo local, autoalojado).
 import { parseSyllable, parseQuery } from './pinyin.js';
 
-export const D = { list: [], by: new Map(), bySyl: new Map(), parents: new Map(), words: null, ready: false };
+export const D = { list: [], by: new Map(), bySyl: new Map(), parents: new Map(), words: null, es: { d: {}, h: {}, w: {} }, ready: false };
+
+/** Quita tildes y pasa a minúsculas (búsqueda sin acentos). */
+export const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export async function loadData() {
-  const res = await fetch('data/dict.json');
+  const [res, es] = await Promise.all([
+    fetch('data/dict.json'),
+    fetch('data/es.json').then((r) => r.json()).catch(() => null),
+  ]);
   D.list = await res.json();
+  if (es) D.es = es;
   for (const e of D.list) {
     D.by.set(e.c, e);
     for (const p of e.p) {
@@ -23,6 +30,7 @@ export async function loadData() {
   for (const arr of D.parents.values()) arr.sort(byRank);
   D.byRank = byRank;
   D.ranked = D.list.filter((e) => e.f && e.p.length).sort(byRank);
+  D.esFold = new Map(Object.entries(D.es.d).map(([c, t]) => [c, fold(t)]));
   D.ready = true;
 }
 let wordsP = null;
@@ -32,6 +40,16 @@ export function loadWords() {
 }
 
 export const entry = (ch) => D.by.get(ch);
+/** Significado en español; si falta, el inglés original (marcado con en=true). */
+export function defOf(e) {
+  if (!e) return { t: '', en: false };
+  const t = D.es.d[e.c];
+  return t ? { t, en: false } : { t: e.d || '', en: !!e.d };
+}
+export const defText = (e) => defOf(e).t;
+export const hintOf = (e) => (e && e.e && (D.es.h[e.c] || (D.es.d[e.c] ? '' : e.e[1]))) || '';
+/** Glosa en español de una palabra (clave: simplificado). Sin traducción → null (no se muestra). */
+export const wordGloss = (simp) => D.es.w[simp] || null;
 export const primaryPinyin = (e) => (e && e.p[0]) || '';
 export const hasHan = (s) => /\p{Script=Han}/u.test(s);
 export const hanOf = (s) => [...new Set([...s].filter((c) => /\p{Script=Han}/u.test(c)))];
@@ -62,10 +80,16 @@ export function search(q, script = 'both', limit = 150) {
       pre.sort(D.byRank).forEach(push);
     }
   }
-  if (out.length < 12 && /^[a-z][a-z\s'-]*$/i.test(q)) {
-    const ql = q.toLowerCase();
-    const re = new RegExp('(^|[\\s;,(])' + ql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-    D.list.filter((e) => e.d && e.p.length && re.test(e.d.toLowerCase())).sort(D.byRank).forEach(push);
+  if (out.length < 12 && /^[\p{L}][\p{L}\s'-]*$/u.test(q) && q.length > 1) {
+    const ql = fold(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('(^|[\\s;,(/])' + ql);
+    const hit = [];
+    for (const e of D.list) {
+      if (!e.p.length) continue;
+      const t = D.esFold.get(e.c);
+      if (t && re.test(t)) hit.push(e);
+    }
+    hit.sort(D.byRank).forEach(push);
   }
   return out.slice(0, limit);
 }

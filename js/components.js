@@ -72,7 +72,7 @@ export function recognize(strokes, n = 14) {
 /** Lienzo táctil/ratón. onChange(strokes) tras cada trazo. */
 export function drawPad(onChange) {
   const wrap = h('div', { class: 'pad' });
-  const cv = h('canvas', { class: 'pad-cv', 'aria-label': '手写' });
+  const cv = h('canvas', { class: 'pad-cv', 'aria-label': 'Dibujar a mano' });
   wrap.append(cv);
   const ctx = cv.getContext('2d');
   let strokes = [], cur = null, size = 0;

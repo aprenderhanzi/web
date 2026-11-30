@@ -15,9 +15,9 @@ export async function render(root, { applyTheme }) {
   const row = (label, el) => h('div', { class: 'srow2' }, h('span', { class: 'lab' }, label), el);
 
   root.append(
-    row('字', seg([['s', '简', 'Simplificado'], ['t', '繁', 'Tradicional'], ['both', '简繁', 'Ambos']], () => st.script, (v) => { st.script = v; save(); })),
-    row('声', seg([[true, '●', 'Colores de tono'], [false, '○', 'Sin color']], () => st.tones, (v) => { st.tones = v; save(); })),
-    row('☾', seg([['auto', 'A', 'Auto'], ['light', '☀', 'Claro'], ['dark', '☾', 'Oscuro']], () => st.theme, (v) => { st.theme = v; save(); applyTheme(); })));
+    row('Escritura', seg([['s', 'Simpl.', 'Simplificado'], ['t', 'Trad.', 'Tradicional'], ['both', 'Ambos', 'Simplificado y tradicional']], () => st.script, (v) => { st.script = v; save(); })),
+    row('Tonos', seg([[true, '●', 'Colores de tono'], [false, '○', 'Sin color']], () => st.tones, (v) => { st.tones = v; save(); })),
+    row('Tema', seg([['auto', 'Auto', 'Automático'], ['light', '☀', 'Claro'], ['dark', '☾', 'Oscuro']], () => st.theme, (v) => { st.theme = v; save(); applyTheme(); })));
 
   const rng = (label, min, max, step, get, set, fmt) => {
     const out = h('span', { class: 'mute' }, fmt(get()));
@@ -26,8 +26,8 @@ export async function render(root, { applyTheme }) {
     return row(label, h('div', { class: 'row gap grow' }, inp, out));
   };
   root.append(
-    rng('新/日', 0, 30, 1, () => st.newPerDay, (v) => (st.newPerDay = v), (v) => v),
-    rng('↺ %', 0.8, 0.97, 0.01, () => st.retention, (v) => (st.retention = v), (v) => Math.round(v * 100) + '%'));
+    rng('Nuevos/día', 0, 30, 1, () => st.newPerDay, (v) => (st.newPerDay = v), (v) => v),
+    rng('Retención', 0.8, 0.97, 0.01, () => st.retention, (v) => (st.retention = v), (v) => Math.round(v * 100) + '%'));
 
   // --- offline completo ---
   const prog = h('span', { class: 'mute' });
@@ -41,7 +41,7 @@ export async function render(root, { applyTheme }) {
     } catch { prog.textContent = '✗'; }
     offBtn.disabled = false;
   });
-  root.append(row('⇩ offline', h('div', { class: 'row gap' }, prog, offBtn)));
+  root.append(row('Sin conexión', h('div', { class: 'row gap' }, prog, offBtn)));
 
   // --- privacidad ---
   const enc = h('span', { class: 'mute' });
@@ -51,7 +51,7 @@ export async function render(root, { applyTheme }) {
     lockBtns.replaceChildren(
       iconBtn('lock', isEncrypted() ? 'Cambiar/quitar contraseña' : 'Activar cifrado', async () => {
         if (isEncrypted()) {
-          if (await confirmDialog('🔓 ?')) { await setPassphrase(null); toast('○'); drawLock(); }
+          if (await confirmDialog('¿Quitar el cifrado?')) { await setPassphrase(null); toast('○'); drawLock(); }
         } else {
           const p = await askPassword('••••••••', { confirmField: true });
           if (p) { await setPassphrase(p); toast('🔒'); drawLock(); }
@@ -68,10 +68,10 @@ export async function render(root, { applyTheme }) {
     try {
       const s = await parseImport(await f.text(), () => askPassword('••••••••'));
       if (!s) return;
-      if (await confirmDialog('⤓ ' + f.name + ' — ⚠ reemplaza los datos actuales')) { await replaceState(s); toast('✓'); location.reload(); }
+      if (await confirmDialog('Importar ' + f.name + ': reemplaza los datos actuales. ¿Continuar?')) { await replaceState(s); toast('✓'); location.reload(); }
     } catch { toast('✗'); }
   });
-  root.append(row('JSON', h('div', { class: 'row gap' },
+  root.append(row('Copia', h('div', { class: 'row gap' },
     iconBtn('download', 'Exportar', () => {
       const save = async (pass) => {
         const blob = await exportBlob(pass);
@@ -79,18 +79,18 @@ export async function render(root, { applyTheme }) {
         document.body.append(a); a.click(); a.remove();
       };
       sheet((box, close) => box.append(
-        h('p', { class: 'sheet-text' }, 'JSON'),
+        h('p', { class: 'sheet-text' }, 'Exportar copia de seguridad (JSON)'),
         h('div', { class: 'row center gap' },
           iconBtn('lock', 'Cifrado con contraseña', async () => { close(); const p = await askPassword('••••••••', { confirmField: true }); if (p) save(p); }, 'primary'),
           iconBtn('download', 'Sin cifrar', () => { close(); save(null); }))));
     }),
     iconBtn('upload', 'Importar', () => file.click()), file)));
 
-  root.append(row('✗', iconBtn('trash', 'Borrar todo', async () => {
-    if (await confirmDialog('✗ ∀ ?') && await confirmDialog('✗✗ ∀ ?')) { await dbWipe(); location.reload(); }
+  root.append(row('Borrar', iconBtn('trash', 'Borrar todo', async () => {
+    if (await confirmDialog('¿Borrar todos los datos de este dispositivo?') && await confirmDialog('Esta acción no se puede deshacer. ¿Seguro?')) { await dbWipe(); location.reload(); }
   }, 'danger')));
 
   root.append(h('div', { class: 'about' },
     h('p', {}, '0 peticiones externas · datos solo en este dispositivo.'),
-    h('p', {}, 'Hanzi Writer (MIT) · HanziLookupJS (LGPL) · Make Me a Hanzi (Arphic/LGPL) · CC-CEDICT (CC BY-SA 4.0) · SUBTLEX-CH · ts-fsrs (MIT).')));
+    h('p', {}, 'Hanzi Writer (MIT) · HanziLookupJS (LGPL) · Make Me a Hanzi (Arphic/LGPL) · CC-CEDICT (CC BY-SA 4.0) · SUBTLEX-CH · ts-fsrs (MIT). Significados al español: traducción propia a partir de CC-CEDICT y Make Me a Hanzi (3000 caracteres y sus palabras más frecuentes; el resto, en inglés con la marca EN).')));
 }

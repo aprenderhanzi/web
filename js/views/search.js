@@ -15,8 +15,8 @@ export async function render(root) {
   const setMode = (m) => { mode = m; sessionStorage.setItem('mode', m); drawMode(); };
   function drawSeg() {
     seg.replaceChildren(
-      h('button', { class: mode === 'k' ? 'on' : '', type: 'button', title: 'abc · 拼音', 'aria-label': 'teclado', onclick: () => setMode('k') }, icon('keyboard')),
-      h('button', { class: mode === 'd' ? 'on' : '', type: 'button', title: '手写', 'aria-label': 'dibujar', onclick: () => setMode('d') }, icon('pen')));
+      h('button', { class: mode === 'k' ? 'on' : '', type: 'button', title: 'Teclado (pinyin / español)', 'aria-label': 'teclado', onclick: () => setMode('k') }, icon('keyboard')),
+      h('button', { class: mode === 'd' ? 'on' : '', type: 'button', title: 'Dibujar a mano', 'aria-label': 'dibujar', onclick: () => setMode('d') }, icon('pen')));
   }
   const showTiles = (list, extra) => {
     resultsEl.replaceChildren(...list.map((e) => tile(e, { add: true })));
@@ -29,7 +29,7 @@ export async function render(root) {
     pad?.destroy(); pad = null;
     body.replaceChildren();
     if (mode === 'k') {
-      input = h('input', { class: 'inp big', type: 'search', placeholder: 'pinyin · 汉字 · abc', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', 'aria-label': 'buscar' });
+      input = h('input', { class: 'inp big', type: 'search', placeholder: 'pinyin · 汉字 · español', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', 'aria-label': 'buscar' });
       let t;
       input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(doSearch, 80); });
       body.append(input);

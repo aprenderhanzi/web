@@ -8,6 +8,7 @@ Esta app es 100% estática y autoalojada. Componentes de terceros incluidos:
 | [HanziLookupJS](https://github.com/gugray/HanziLookupJS) | reconocimiento de escritura a mano (`vendor/hanzilookup.min.js`, `vendor/mmah.json`) | LGPL-3.0 (ver `vendor/LICENSE-hanzilookup-LGPL.txt`) |
 | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) | trazos, descomposición, etimología (`data/strokes/*`, `data/dict.json`) | Arphic Public License (gráficos) / LGPL (diccionario) |
 | [CC-CEDICT](https://cc-cedict.org) | palabras de ejemplo y variantes simplificado/tradicional (`data/words.json`) | CC BY-SA 4.0 |
+| Traducción al español (`data/es.json`) | significados, pistas etimológicas y glosas | derivada de CC-CEDICT / Make Me a Hanzi: CC BY-SA 4.0 |
 | [SUBTLEX-CH](http://crr.ugent.be/programs-data/subtitle-frequencies/subtlex-ch) · Jun Da | frecuencias de palabras y caracteres | uso académico, con atribución |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | planificador de repetición espaciada FSRS (`vendor/ts-fsrs.mjs`) | MIT |
 
