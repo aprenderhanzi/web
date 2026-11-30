@@ -1,0 +1,132 @@
+import { h, icon, iconBtn, pyEl, toast, askText, fmtDate } from '../ui.js';
+import { D, entry, loadWords, wordKey, similar, rankTier, charDataLoader, cssVar, allowed } from '../data.js';
+import { S, save, createCollection, toggleInCollection } from '../store.js';
+import { tile, linkTo, bar } from '../components.js';
+import { FACETS, FACET_NAMES, getCard, retr, mastery } from '../srs.js';
+
+const TYPES = { pictophonetic: '形声', ideographic: '会意', pictographic: '象形' };
+const LAYOUT = { '⿰': '⿰', '⿱': '⿱', '⿲': '⿲', '⿳': '⿳', '⿴': '⿴', '⿵': '⿵', '⿶': '⿶', '⿷': '⿷', '⿸': '⿸', '⿹': '⿹', '⿺': '⿺', '⿻': '⿻' };
+
+export async function render(root, ch) {
+  const e = entry(ch);
+  if (!e) { root.append(h('p', { class: 'empty' }, ch)); return; }
+  const script = S.state.settings.script;
+  let dead = false, timer = null, quizzing = false;
+
+  const back = iconBtn('back', 'Atrás', () => (history.length > 1 ? history.back() : (location.hash = '#/')), 'back');
+  root.append(h('div', { class: 'row between' }, back, h('span', { class: 'mute' }, e.f ? '#' + e.f : '')));
+
+  // --- escritura animada ---
+  const box = h('div', { class: 'writer', title: '↻' });
+  const msg = h('div', { class: 'writer-msg' });
+  const writer = window.HanziWriter.create(box, ch, {
+    width: 240, height: 240, padding: 14, showOutline: true, showCharacter: false,
+    strokeColor: cssVar('--ink'), outlineColor: cssVar('--outline'), radicalColor: cssVar('--accent'),
+    highlightColor: cssVar('--accent'), drawingColor: cssVar('--ink'), drawingWidth: 14,
+    strokeAnimationSpeed: 1.2, delayBetweenStrokes: 260, charDataLoader,
+    onLoadCharDataError: () => { msg.textContent = '·'; },
+  });
+  const loop = () => {
+    if (dead || quizzing) return;
+    writer.animateCharacter({ onComplete: () => { timer = setTimeout(loop, 1600); } });
+  };
+  box.addEventListener('click', () => { if (!quizzing) { clearTimeout(timer); writer.cancelQuiz?.(); loop(); } });
+  loop();
+
+  const quizBtn = iconBtn('pen', '写', () => {
+    if (quizzing) { stopQuiz(); return; }
+    quizzing = true; clearTimeout(timer); quizBtn.classList.add('on'); msg.textContent = '';
+    writer.hideCharacter(); writer.showOutline();
+    writer.quiz({
+      showHintAfterMisses: 2,
+      onMistake: (d) => { msg.textContent = '✗ ' + d.totalMistakes; },
+      onComplete: (d) => { msg.textContent = d.totalMistakes ? '✓ ' + d.totalMistakes + ' ✗' : '✓'; setTimeout(() => { if (quizzing) { stopQuiz(); } }, 1500); },
+    });
+  });
+  function stopQuiz() {
+    quizzing = false; quizBtn.classList.remove('on'); msg.textContent = '';
+    writer.cancelQuiz(); writer.hideCharacter(); loop();
+  }
+  root.append(h('div', { class: 'center-col' }, box, msg, h('div', { class: 'row center gap' }, iconBtn('replay', '↻', () => { if (!quizzing) { clearTimeout(timer); loop(); } }), quizBtn)));
+
+  // --- lectura / significado ---
+  root.append(h('div', { class: 'readings' }, ...e.p.map((p) => pyEl(p, S.state.settings.tones))));
+  root.append(h('p', { class: 'def' }, e.d || '—'));
+
+  // --- metadatos ---
+  const meta = h('div', { class: 'chips' });
+  meta.append(h('span', { class: 'pill' }, `${e.n}`, h('small', {}, '画')));
+  if (e.f) meta.append(h('span', { class: 'pill tier' + rankTier(e.f) }, '#' + e.f));
+  if (e.r && e.r !== ch) { const re = entry(e.r); meta.append(h('a', { class: 'pill', href: linkTo(e.r), title: re?.d || '' }, h('small', {}, '部'), e.r)); }
+  if (e.v) meta.append(h('a', { class: 'pill', href: linkTo(e.v) }, h('small', {}, e.k === 'T' ? '简' : '繁'), e.v));
+  root.append(meta);
+
+  // --- colecciones ---
+  const colRow = h('div', { class: 'chips' });
+  const drawCols = () => {
+    colRow.replaceChildren(...S.state.collections.map((c) =>
+      h('button', { class: 'chip' + (c.chars.includes(ch) ? ' on' : ''), type: 'button', onclick: () => { toggleInCollection(c, ch); S.state.active = c.id; save(); drawCols(); } },
+        icon(c.chars.includes(ch) ? 'check' : 'plus', 15), c.name)),
+      h('button', { class: 'chip ghost', type: 'button', title: 'Nueva', onclick: async () => { const n = await askText('Nombre'); if (n) { const c = createCollection(n); toggleInCollection(c, ch); drawCols(); } } }, icon('layers', 15), icon('plus', 15)));
+  };
+  drawCols();
+  root.append(colRow);
+
+  // --- dominio ---
+  const cards = FACETS.map((f) => [f, getCard(ch, f)]).filter(([, c]) => c);
+  if (cards.length) {
+    const m = mastery(ch);
+    const sec = h('section', { class: 'sec' }, h('h3', {}, '◐'));
+    for (const [f, c] of cards) {
+      const r = c.state === 0 ? 0 : retr(c);
+      sec.append(h('div', { class: 'mrow' }, h('span', { class: 'fl' }, FACET_NAMES[f]), bar(r, 'r' + Math.round(r * 4)),
+        h('span', { class: 'mute' }, c.state === 0 ? '·' : Math.round(r * 100) + '% · ' + fmtDate(c.due))));
+    }
+    if (m != null) sec.append(h('div', { class: 'mrow' }, h('span', { class: 'fl' }, 'Σ'), bar(m, 'r' + Math.round(m * 4)), h('span', { class: 'mute' }, Math.round(m * 100) + '%')));
+    root.append(sec);
+  }
+
+  // --- componentes y etimología ---
+  if (e.cp.length || e.e) {
+    const sec = h('section', { class: 'sec' }, h('h3', {}, '部件'));
+    if (e.i) {
+      const parts = [...e.i].filter((c) => !LAYOUT[c] && c !== '？');
+      sec.append(h('div', { class: 'ids' }, ...parts.flatMap((c, i) => [i ? h('span', { class: 'idc' }, '+') : null, entry(c) ? h('a', { href: linkTo(c) }, c) : h('span', {}, c)])));
+    }
+    const row = h('div', { class: 'grid small' });
+    for (const c of e.cp) { const ce = entry(c); if (ce) row.append(tile(ce, { level: true })); else row.append(h('div', { class: 'tile' }, h('span', { class: 'tile-main' }, h('span', { class: 'hz' }, c)))); }
+    sec.append(row);
+    if (e.e) {
+      const [type, hint, ph, sem] = e.e;
+      const et = h('div', { class: 'etym' }, h('span', { class: 'pill' }, TYPES[type] || type));
+      if (type === 'pictophonetic') {
+        if (sem) et.append(h('span', { class: 'pill' }, h('small', {}, '义'), sem));
+        if (ph) et.append(h('span', { class: 'pill' }, h('small', {}, '音'), ph));
+      }
+      if (hint) et.append(h('p', { class: 'hint' }, hint));
+      sec.append(et);
+    }
+    root.append(sec);
+  }
+
+  // --- palabras ---
+  const wordsSec = h('section', { class: 'sec' });
+  root.append(wordsSec);
+  loadWords().then((W) => {
+    if (dead) return;
+    const ws = W[wordKey(e)];
+    if (!ws || !ws.length) return;
+    wordsSec.append(h('h3', {}, '词'));
+    for (const [s, t, py, g] of ws) {
+      wordsSec.append(h('div', { class: 'word' }, h('span', { class: 'hzw' }, script === 't' ? t : s), h('span', { class: 'mute' }, py), h('span', { class: 'gloss' }, g)));
+    }
+  });
+
+  // --- parecidos y donde aparece ---
+  const sims = similar(e, script);
+  if (sims.length) root.append(h('section', { class: 'sec' }, h('h3', {}, '≈'), h('div', { class: 'grid small' }, ...sims.map((x) => tile(x, { add: true })))));
+  const par = (D.parents.get(ch) || []).filter((x) => x.p.length && allowed(x, script)).slice(0, 18);
+  if (par.length) root.append(h('section', { class: 'sec' }, h('h3', {}, '⊂'), h('div', { class: 'grid small' }, ...par.map((x) => tile(x, { add: true })))));
+
+  return () => { dead = true; clearTimeout(timer); try { writer.cancelQuiz(); } catch {} };
+}

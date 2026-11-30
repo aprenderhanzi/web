@@ -1,0 +1,94 @@
+// Carga y consulta del diccionario (todo local, autoalojado).
+import { parseSyllable, parseQuery } from './pinyin.js';
+
+export const D = { list: [], by: new Map(), bySyl: new Map(), parents: new Map(), words: null, ready: false };
+
+export async function loadData() {
+  const res = await fetch('data/dict.json');
+  D.list = await res.json();
+  for (const e of D.list) {
+    D.by.set(e.c, e);
+    for (const p of e.p) {
+      const { base } = parseSyllable(p);
+      if (!D.bySyl.has(base)) D.bySyl.set(base, []);
+      D.bySyl.get(base).push(e);
+    }
+    for (const c of e.cp) {
+      if (!D.parents.has(c)) D.parents.set(c, []);
+      D.parents.get(c).push(e);
+    }
+  }
+  const byRank = (a, b) => (a.f || 1e9) - (b.f || 1e9) || a.c.codePointAt(0) - b.c.codePointAt(0);
+  for (const arr of D.bySyl.values()) arr.sort(byRank);
+  for (const arr of D.parents.values()) arr.sort(byRank);
+  D.byRank = byRank;
+  D.ranked = D.list.filter((e) => e.f && e.p.length).sort(byRank);
+  D.ready = true;
+}
+let wordsP = null;
+export function loadWords() {
+  if (!wordsP) wordsP = fetch('data/words.json').then((r) => r.json()).then((w) => (D.words = w));
+  return wordsP;
+}
+
+export const entry = (ch) => D.by.get(ch);
+export const primaryPinyin = (e) => (e && e.p[0]) || '';
+export const hasHan = (s) => /\p{Script=Han}/u.test(s);
+export const hanOf = (s) => [...new Set([...s].filter((c) => /\p{Script=Han}/u.test(c)))];
+
+/** ¿Se muestra este carácter con el ajuste de escritura? k: T=solo tradicional, S=simplificado con variante, B=común */
+export function allowed(e, script) {
+  if (script === 's') return e.k !== 'T';
+  if (script === 't') return e.k !== 'S';
+  return true;
+}
+/** Clave (simplificado) para buscar palabras de un carácter. */
+export const wordKey = (e) => (e.k === 'T' && e.v ? e.v : e.c);
+
+export function search(q, script = 'both', limit = 150) {
+  q = q.trim();
+  if (!q) return [];
+  if (hasHan(q)) return hanOf(q).map(entry).filter(Boolean);
+  const out = [];
+  const seen = new Set();
+  const push = (e) => { if (!seen.has(e.c) && allowed(e, script)) { seen.add(e.c); out.push(e); } };
+  const pq = parseQuery(q);
+  if (pq) {
+    const exact = (D.bySyl.get(pq.base) || []).filter((e) => pq.tone == null || e.p.some((p) => { const s = parseSyllable(p); return s.base === pq.base && s.tone === pq.tone; }));
+    exact.forEach(push);
+    if (pq.tone == null && out.length < limit) {
+      const pre = [];
+      for (const [b, arr] of D.bySyl) if (b !== pq.base && b.startsWith(pq.base)) pre.push(...arr);
+      pre.sort(D.byRank).forEach(push);
+    }
+  }
+  if (out.length < 12 && /^[a-z][a-z\s'-]*$/i.test(q)) {
+    const ql = q.toLowerCase();
+    const re = new RegExp('(^|[\\s;,(])' + ql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    D.list.filter((e) => e.d && e.p.length && re.test(e.d.toLowerCase())).sort(D.byRank).forEach(push);
+  }
+  return out.slice(0, limit);
+}
+
+export const rankTier = (f) => (!f ? 0 : f <= 500 ? 1 : f <= 1000 ? 2 : f <= 2000 ? 3 : f <= 3500 ? 4 : 5);
+
+export function similar(e, script = 'both') {
+  return (e.sm || []).map(entry).filter((x) => x && x.p.length && allowed(x, script));
+}
+
+// ---- trazos (fragmentos perezosos) ----
+const shards = new Map();
+function shard(i) {
+  if (!shards.has(i)) shards.set(i, fetch(`data/strokes/${String(i).padStart(3, '0')}.json`).then((r) => r.json()));
+  return shards.get(i);
+}
+export function charDataLoader(ch, ok, fail) {
+  const e = D.by.get(ch);
+  if (!e) return fail();
+  shard(e.h).then((s) => (s[ch] ? ok(s[ch]) : fail())).catch(fail);
+}
+export const prefetchStrokes = (ch) => { const e = D.by.get(ch); if (e) shard(e.h).catch(() => {}); };
+
+export function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
