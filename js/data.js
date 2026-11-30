@@ -33,8 +33,9 @@ export async function loadData() {
   D.esFold = new Map(Object.entries(D.es.d).map(([c, t]) => [c, fold(t)]));
   D.ready = true;
 }
-let wordsP = null;
-export function loadWords() {
+let wordsP = null, lexP = null, lex2P = null, wIdx = null;
+D.lexLoaded = false; D.lex2Loaded = false;
+const baseWords = () => {
   if (!wordsP) {
     wordsP = fetch('data/words.json').then((r) => r.json()).then((w) => {
       D.words = w;
@@ -44,38 +45,68 @@ export function loadWords() {
     });
   }
   return wordsP;
+};
+function addLex(rows, base) {
+  for (let i = 0; i < rows.length; i++) {
+    const [s, t, py, g, lv] = rows[i];
+    const k = D.wIndex.get(s);
+    if (k) { k.lv = lv; k.rank = base + i; }
+    else D.wIndex.set(s, { w: s, t: t || s, py, g, lv, rank: base + i });
+  }
+  wIdx = null;
+}
+/** Diccionario principal: HSK 1-9 + palabras frecuentes (~40 000, ~1,4 MB comprimido). */
+export function loadLex() {
+  if (!lexP) lexP = baseWords().then(() => fetch('data/lex.json')).then((r) => r.json()).then((rows) => { addLex(rows, 0); D.lexLoaded = true; });
+  return lexP;
+}
+/** Cola larga de CC-CEDICT (~64 000 palabras raras); solo se descarga si hace falta. */
+export function loadLex2() {
+  if (!lex2P) lex2P = loadLex().then(() => fetch('data/lex2.json')).then((r) => r.json()).then((rows) => { addLex(rows, 1e6); D.lex2Loaded = true; });
+  return lex2P;
+}
+/** Carga datos de palabras. need: palabras concretas que se van a mostrar (descarga el diccionario si no están en el básico). */
+export async function loadWords(need) {
+  const w = await baseWords();
+  if (need?.length && need.some((x) => !D.wIndex.has(x))) {
+    await loadLex();
+    if (need.some((x) => !D.wIndex.has(x))) await loadLex2();
+  }
+  return w;
 }
 /** Datos de una palabra (requiere loadWords). Si no está en el diccionario, se compone el pinyin carácter a carácter. */
 export function wordInfo(w) {
   const k = D.wIndex?.get(w);
   const es = D.es.w[w];
-  if (k) return { w, t: k.t, py: k.py, g: es || k.g, en: !es, known: true };
+  if (k) return { w, t: k.t, py: k.py, g: es || k.g, en: !es, known: true, lv: k.lv || 0 };
   const py = [...w].map((c) => primaryPinyin(D.by.get(c)) || c).join(' ');
-  return { w, t: w, py, g: es || '', en: false, known: false };
+  return { w, t: w, py, g: es || '', en: false, known: false, lv: 0 };
 }
-let wIdx = null;
-const strip = (s) => s.replace(/[^a-z0-9ü]/g, '');
 function buildWIdx() {
   wIdx = [];
   for (const k of D.wIndex.values()) {
     const sy = k.py.split(/\s+/).map(parseSyllable);
-    const rank = [...k.w].reduce((a, c) => a + (D.by.get(c)?.f || 9999), 0) / k.w.length;
+    const rank = k.rank ?? 5e5 + [...k.w].reduce((a, c) => a + (D.by.get(c)?.f || 9999), 0) / k.w.length;
     wIdx.push({ w: k.w, t: k.t, k0: sy.map((x) => x.base).join(''), k1: sy.map((x) => x.base + x.tone).join(''),
-      gf: fold((D.es.w[k.w] || '') + ' ' + (k.g || '')), es: !!D.es.w[k.w], rank });
+      gf: fold((D.es.w[k.w] || '') + ' ' + (k.g || '')), es: !!D.es.w[k.w], rank, lv: k.lv || 0 });
   }
+  wIdx.sort((a, b) => a.rank - b.rank);
 }
-/** Busca palabras por hanzi, pinyin (con o sin tonos) o significado (español/inglés). Requiere loadWords. */
+const strip = (s) => s.replace(/[^a-z0-9ü]/g, '');
+/** Busca palabras por hanzi, pinyin (con o sin tonos), significado (español/inglés) o nivel ("hsk3"). Requiere loadLex. */
 export function searchWords(q, limit = 60) {
   q = q.trim();
   if (!q || !D.wIndex) return [];
   if (!wIdx) buildWIdx();
+  const hk = q.match(/^hsk\s*([1-9])$/i);
+  if (hk) return wIdx.filter((x) => x.lv === +hk[1]).slice(0, Math.max(limit, 150)).map((x) => x.w);
   const sc = [];
   if (hasHan(q)) {
     const han = [...q].filter((c) => /\p{Script=Han}/u.test(c)).join('');
     for (const x of wIdx) {
       const i = x.w.indexOf(han), j = x.t.indexOf(han);
       const p = i === 0 || j === 0 ? (x.w === han || x.t === han ? 0 : 1) : (i > 0 || j > 0 ? 2 : -1);
-      if (p >= 0) sc.push([p, x.w.length, x.rank, x.w]);
+      if (p >= 0) sc.push([p, x.rank, x.w.length, x.w]);
     }
   } else {
     const pq = parseQuery(q);
@@ -84,25 +115,26 @@ export function searchWords(q, limit = 60) {
       const hasTone = /[1-5āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(q);
       const key = hasTone ? toks.map((x) => x.base + x.tone).join('') : strip(pq.base);
       for (const x of wIdx) {
-        const h = hasTone ? x.k1 : x.k0;
-        const p = h === key ? 0 : h.startsWith(key) ? 1 : h.includes(key) ? 3 : -1;
-        if (p >= 0) sc.push([p, x.w.length, x.rank, x.w]);
+        const hh = hasTone ? x.k1 : x.k0;
+        const p = hh === key ? 0 : hh.startsWith(key) ? 1 : hh.includes(key) ? 3 : -1;
+        if (p >= 0) sc.push([p, x.rank, x.w.length, x.w]);
       }
     }
     const ql = fold(q);
     if (ql.length > 1 && /^[\p{L}][\p{L}\s'-]*$/u.test(q)) {
       const re = new RegExp('(^|[\\s;,(/])' + ql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-      const have = new Set(sc.map((s) => s[3]));
-      for (const x of wIdx) if (!have.has(x.w) && re.test(x.gf)) sc.push([x.es ? 2 : 4, x.w.length, x.rank, x.w]);
+      const have = new Set(sc.map((x) => x[3]));
+      for (const x of wIdx) if (!have.has(x.w) && re.test(x.gf)) sc.push([x.es ? 2 : 4, x.rank, x.w.length, x.w]);
     }
   }
+  // dentro de cada grupo: más frecuentes primero (el diccionario ya viene ordenado por HSK/frecuencia)
   sc.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-  return sc.slice(0, limit).map((s) => s[3]);
+  return sc.slice(0, limit).map((x) => x[3]);
 }
 export function topWords(limit = 60) {
   if (!D.wIndex) return [];
   if (!wIdx) buildWIdx();
-  return wIdx.filter((x) => x.es).sort((a, b) => a.rank - b.rank || a.w.length - b.w.length).slice(0, limit).map((x) => x.w);
+  return wIdx.slice(0, limit).map((x) => x.w);
 }
 export const hasWordRun = (s) => /\p{Script=Han}{2,}/u.test(s);
 export const wordRuns = (s) => (s.match(/\p{Script=Han}{2,}/gu) || []).slice(0, 4);

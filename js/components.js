@@ -51,6 +51,7 @@ export function wordTile(w, opts = {}) {
     h('div', { class: 'tile-main' },
       h('span', { class: 'hz wz' }, w),
       h('span', { class: 'wpy' }, i.py.split(' ').map((p, k) => [k ? ' ' : '', pyEl(p, S.state.settings.tones)])),
+      i.lv ? h('span', { class: 'hsk' }, i.lv >= 7 ? 'HSK 7-9' : 'HSK ' + i.lv) : null,
       i.g ? h('span', { class: 'wgl' }, i.g.split(/[;(]/)[0].trim(), i.en ? h('span', { class: 'en-tag' }, 'EN') : null) : null));
   const acts = h('div', { class: 'tile-acts' }, speakBtn(w));
   if (opts.add) {

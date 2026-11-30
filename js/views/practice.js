@@ -13,7 +13,7 @@ const SESSION_NEW_MAX = 30;
 
 // ---------- pantalla de inicio ----------
 export async function render(root, id) {
-  await loadWords();
+  await loadWords((id && getCollection(id) ? [getCollection(id)] : S.state.collections).flatMap((c) => c.words || []));
   const scopeId = id && getCollection(id) ? id : null;
   const cols = S.state.collections;
   const facets = S.state.settings.facets.slice();

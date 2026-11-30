@@ -1,5 +1,5 @@
 import { h, icon, iconBtn, toast } from '../ui.js';
-import { D, search, searchWords, topWords, hanOf, hasHan, entry, loadWords, hasWordRun, wordRuns } from '../data.js';
+import { D, search, searchWords, topWords, hanOf, hasHan, entry, loadWords, loadLex, loadLex2, hasWordRun, wordRuns } from '../data.js';
 import { S, save, activeCollection, toggleInCollection } from '../store.js';
 import { tile, wordTile, activeChip, drawPad, initLookup, recognize } from '../components.js';
 
@@ -53,13 +53,27 @@ export async function render(root) {
   }
   function doWords() {
     const q = input.value.trim(), my = ++wtoken;
-    loadWords().then(() => {
+    const paint = (ws, note) => {
+      resultsEl.classList.add('wide');
+      const kids = [];
+      if (!q) kids.push(h('div', { class: 'hskrow' }, h('span', { class: 'mute' }, 'Nivel:'), ...[1, 2, 3, 4, 5, 6, 7].map((n) =>
+        h('button', { class: 'chip', type: 'button', onclick: () => { input.value = 'hsk' + n; doSearch(); } }, n === 7 ? 'HSK 7-9' : 'HSK ' + n))));
+      kids.push(...(ws.length ? ws.map((w) => wordTile(w, { add: true })) : [h('p', { class: 'mute empty span-all' }, note || 'Sin resultados')]));
+      resultsEl.replaceChildren(...kids);
+    };
+    if (!D.lexLoaded) resultsEl.replaceChildren(h('p', { class: 'mute empty span-all' }, 'Cargando diccionario…'));
+    loadLex().then(async () => {
       if (my !== wtoken || !input) return;
       let ws = q ? searchWords(q) : topWords(60);
-      if (q && hasWordRun(q) && !ws.includes(q.match(/\p{Script=Han}{2,}/u)?.[0])) ws = [...wordRuns(q).slice(0, 1), ...ws];
-      resultsEl.replaceChildren(...(ws.length ? ws.map((w) => wordTile(w, { add: true })) : [h('p', { class: 'mute empty span-all' }, 'Sin resultados')]));
-      resultsEl.classList.add('wide');
-    });
+      if (q && ws.length < 6 && !D.lex2Loaded) {
+        resultsEl.replaceChildren(h('p', { class: 'mute empty span-all' }, 'Buscando en el diccionario completo…'));
+        await loadLex2();
+        if (my !== wtoken || !input) return;
+        ws = searchWords(q);
+      }
+      if (q && hasWordRun(q)) { const r = q.match(/\p{Script=Han}{2,}/u)?.[0]; if (r && !ws.includes(r)) ws = [r, ...ws]; }
+      paint(ws);
+    }).catch(() => paint([], 'No se pudo cargar el diccionario'));
   }
   let wtoken = 0;
   function doSearch() {

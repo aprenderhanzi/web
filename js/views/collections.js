@@ -1,5 +1,5 @@
 import { h, icon, iconBtn, askText, confirmDialog, toast } from '../ui.js';
-import { search, hanOf, hasHan, entry, D, loadWords, hasWordRun, wordRuns, searchWords } from '../data.js';
+import { search, hanOf, hasHan, entry, D, loadWords, loadLex, hasWordRun, wordRuns, searchWords } from '../data.js';
 import { S, save, createCollection, getCollection } from '../store.js';
 import { tile, wordTile, bar } from '../components.js';
 import { mastery, charLevel, dueCards, FACETS, hasCards } from '../srs.js';
@@ -12,7 +12,7 @@ function stats(c) {
 }
 
 export async function list(root) {
-  await loadWords();
+  await loadWords(S.state.collections.flatMap((c) => c.words || []));
   const head = h('div', { class: 'row between' }, h('h2', { class: 'title' }, icon('layers')),
     iconBtn('plus', 'Nueva', async () => { const n = await askText('Nombre'); if (n) { const c = createCollection(n); location.hash = '#/c/' + c.id; } }, 'primary'));
   root.append(head);
@@ -30,7 +30,7 @@ export async function list(root) {
 }
 
 export async function detail(root, id) {
-  await loadWords();
+  await loadWords(getCollection(id)?.words);
   const c = getCollection(id);
   if (!c) { location.hash = '#/c'; return; }
   S.state.active = c.id; save();
@@ -62,7 +62,7 @@ export async function detail(root, id) {
     if (!v) { results.replaceChildren(); return; }
     const res = search(v, S.state.settings.script, 60);
     results.replaceChildren(...res.map((e) => tile(e, { add: true, onToggle: () => drawMembers() })));
-    loadWords().then(() => {
+    loadLex().then(() => {
       if (q.value.trim() !== v) return;
       let ws = searchWords(v, 10);
       if (hasWordRun(v)) ws = [...new Set([...wordRuns(v), ...ws])];

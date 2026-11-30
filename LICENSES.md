@@ -9,6 +9,8 @@ Esta app es 100% estática y autoalojada. Componentes de terceros incluidos:
 | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) | trazos, descomposición, etimología (`data/strokes/*`, `data/dict.json`) | Arphic Public License (gráficos) / LGPL (diccionario) |
 | [CC-CEDICT](https://cc-cedict.org) | palabras de ejemplo y variantes simplificado/tradicional (`data/words.json`) | CC BY-SA 4.0 |
 | Traducción al español (`data/es.json`) | significados, pistas etimológicas y glosas | derivada de CC-CEDICT / Make Me a Hanzi: CC BY-SA 4.0 |
+| [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) | niveles HSK 1-9, pinyin y orden de frecuencia (`data/lex.json`) | MIT (definiciones de CC-CEDICT, CC BY-SA 4.0) |
+| Diccionario de palabras (`data/lex.json`, `data/lex2.json`) | ~105 000 palabras: HSK + CC-CEDICT, ordenadas por nivel/frecuencia | CC BY-SA 4.0 |
 | [SUBTLEX-CH](http://crr.ugent.be/programs-data/subtitle-frequencies/subtlex-ch) · Jun Da | frecuencias de palabras y caracteres | uso académico, con atribución |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | planificador de repetición espaciada FSRS (`vendor/ts-fsrs.mjs`) | MIT |
 
