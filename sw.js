@@ -1,5 +1,5 @@
 // Service worker: funciona sin conexión. Todo es del mismo origen (sin terceros).
-const VERSION = 'v4';
+const VERSION = 'v5';
 const CORE = `core-${VERSION}`;
 const DATA = `data-${VERSION}`;
 const SHELL = [

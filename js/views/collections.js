@@ -1,5 +1,5 @@
 import { h, icon, iconBtn, askText, confirmDialog, toast } from '../ui.js';
-import { search, hanOf, hasHan, entry, D, loadWords, hasWordRun, wordRuns } from '../data.js';
+import { search, hanOf, hasHan, entry, D, loadWords, hasWordRun, wordRuns, searchWords } from '../data.js';
 import { S, save, createCollection, getCollection } from '../store.js';
 import { tile, wordTile, bar } from '../components.js';
 import { mastery, charLevel, dueCards, FACETS, hasCards } from '../srs.js';
@@ -37,16 +37,17 @@ export async function detail(root, id) {
   let editing = false;
 
   const title = h('h2', { class: 'title' }, c.name);
-  root.append(h('div', { class: 'row between' },
-    iconBtn('back', 'Atrás', () => (location.hash = '#/c'), 'back'), title,
-    h('div', { class: 'row gap' },
-      iconBtn('edit', 'Editar', () => { editing = !editing; drawMembers(); }),
-      iconBtn('play', 'Practicar', () => (location.hash = '#/p/' + c.id), 'primary'))));
+  const editBtn = iconBtn('edit', 'Editar', () => {
+    editing = !editing; drawMembers();
+    editBtn.replaceChildren(icon(editing ? 'check' : 'edit', 22), h('span', { class: 'lbl' }, editing ? 'Hecho' : 'Editar'));
+  });
+  root.append(h('div', { class: 'row gap head-row' }, iconBtn('back', 'Atrás', () => (location.hash = '#/c'), 'back'), title),
+    h('div', { class: 'row gap actions' }, iconBtn('play', 'Practicar', () => (location.hash = '#/p/' + c.id), 'primary'), editBtn));
 
   // renombrar / borrar
   title.addEventListener('click', async () => { const n = await askText('Nombre', c.name); if (n) { c.name = n; title.textContent = n; save(); } });
 
-  const q = h('input', { class: 'inp', type: 'search', placeholder: '+  pinyin · 汉字 · español', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'añadir' });
+  const q = h('input', { class: 'inp', type: 'search', placeholder: 'Buscar para añadir: pinyin, 汉字, español…', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'aria-label': 'añadir' });
   const results = h('div', { class: 'grid' });
   const counts = h('div', { class: 'levels' });
   const members = h('div', { class: 'grid' });
@@ -61,7 +62,12 @@ export async function detail(root, id) {
     if (!v) { results.replaceChildren(); return; }
     const res = search(v, S.state.settings.script, 60);
     results.replaceChildren(...res.map((e) => tile(e, { add: true, onToggle: () => drawMembers() })));
-    if (hasWordRun(v)) results.prepend(...wordRuns(v).map((w) => wordTile(w, { add: true, onToggle: () => drawMembers() })));
+    loadWords().then(() => {
+      if (q.value.trim() !== v) return;
+      let ws = searchWords(v, 10);
+      if (hasWordRun(v)) ws = [...new Set([...wordRuns(v), ...ws])];
+      results.prepend(...ws.map((w) => wordTile(w, { add: true, onToggle: () => drawMembers() })));
+    });
     if (hasHan(v) && res.length) {
       results.prepend(h('div', { class: 'span-all' }, iconBtn('plus', '+ todos', () => {
         let n = 0; for (const e of res) if (!c.chars.includes(e.c)) { c.chars.push(e.c); n++; }
@@ -76,15 +82,15 @@ export async function detail(root, id) {
     members.replaceChildren(...c.chars.map((ch) => {
       const e = entry(ch);
       return e ? tile(e, { remove: editing ? (x) => { c.chars.splice(c.chars.indexOf(x), 1); save(); drawMembers(); } : null }) : null;
-    }));
+    }).filter(Boolean));
     wmembers.replaceChildren(...(c.words || []).map((w) => wordTile(w, { remove: editing ? (x) => { c.words.splice(c.words.indexOf(x), 1); save(); drawMembers(); } : null })));
-    danger.replaceChildren(editing ? iconBtn('trash', 'Eliminar', async () => {
+    danger.replaceChildren(...(editing ? [iconBtn('trash', 'Eliminar', async () => {
       if (await confirmDialog('✗ ' + c.name + '?')) {
         S.state.collections = S.state.collections.filter((x) => x.id !== c.id);
         if (S.state.active === c.id) S.state.active = null;
         save(); location.hash = '#/c';
       }
-    }, 'danger') : null);
+    }, 'danger', 'Eliminar colección')] : []));
   }
   drawMembers();
 }

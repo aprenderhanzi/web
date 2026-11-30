@@ -6,55 +6,60 @@ import { charLevel } from './srs.js';
 
 export const linkTo = (ch) => '#/h/' + encodeURIComponent(ch);
 
-function miniBtn(name, title, onclick, cls = '') {
-  return h('button', { class: 'tile-btn ' + cls, type: 'button', title, 'aria-label': title, onclick }, icon(name, 15));
+/** Botón de acción de casilla: icono + texto, ancho completo. */
+function actBtn(name, text, cls, onclick) {
+  return h('button', { class: 'tile-act ' + cls, type: 'button', title: text, 'aria-label': text, onclick },
+    icon(name, 16), h('span', { class: 'lbl' }, text));
+}
+export function toggleBtn(isIn, toggle) {
+  const set = (b, on) => { b.replaceChildren(icon(on ? 'check' : 'plus', 16), h('span', { class: 'lbl' }, on ? 'Añadido' : 'Añadir')); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  const b = actBtn('plus', 'Añadir', 'add', () => {
+    const c = activeCollection({ create: true });
+    const added = toggle(c);
+    set(b, added);
+    (added ? sfx.pop : sfx.remove)();
+    toast(added ? `Añadido a «${c.name}»` : `Quitado de «${c.name}»`);
+    b.dispatchEvent(new CustomEvent('toggled', { detail: added }));
+    window.dispatchEvent(new Event('colchange'));
+  });
+  set(b, isIn());
+  return b;
 }
 
-/** Casilla de carácter: glifo + pinyin. opts.add: botón +/✓ para la colección activa. opts.remove: callback ×. */
+/** Casilla de carácter: glifo + pinyin + botón Añadir. opts.add: botón para la colección activa. opts.remove: callback Quitar. */
 export function tile(e, opts = {}) {
   const lvl = opts.level === false ? 'new' : charLevel(e.c);
   const t = h('div', { class: `tile lv-${lvl}` + (opts.big ? ' big' : '') },
     h('a', { class: 'tile-main', href: linkTo(e.c) }, h('span', { class: 'hz' }, e.c), pyEl(primaryPinyin(e), S.state.settings.tones)));
   if (opts.add) {
-    const inActive = () => { const c = getCollection(S.state.active); return !!c && c.chars.includes(e.c); };
-    const b = miniBtn(inActive() ? 'check' : 'plus', '+', () => {
-      const c = activeCollection({ create: true });
-      const added = toggleInCollection(c, e.c);
-      b.replaceChildren(icon(added ? 'check' : 'plus', 15));
-      b.classList.toggle('on', added);
-      (added ? sfx.pop : sfx.remove)();
-      toast((added ? '+ ' : '− ') + c.name);
-      opts.onToggle?.(added);
-    }, 'add' + (inActive() ? ' on' : ''));
+    const b = toggleBtn(() => { const c = getCollection(S.state.active); return !!c && c.chars.includes(e.c); }, (c) => toggleInCollection(c, e.c));
+    b.addEventListener('toggled', (ev) => opts.onToggle?.(ev.detail));
     t.append(b);
   }
-  if (opts.remove) t.append(miniBtn('x', '×', () => opts.remove(e.c), 'rm'));
+  if (opts.remove) t.append(actBtn('x', 'Quitar', 'rm', () => opts.remove(e.c)));
   return t;
 }
 
-/** Casilla de palabra (2+ caracteres): hanzi, pinyin y significado. opts.add / opts.remove. */
+export function speakBtn(text, cls = '') {
+  return h('button', { class: 'tile-act spk ' + cls, type: 'button', title: 'Escuchar', 'aria-label': 'Escuchar', onclick: () => { if (!speak(text)) toast('Sin voz china en este dispositivo'); } }, icon('volume', 18));
+}
+
+/** Casilla de palabra (2+ caracteres): hanzi, pinyin, significado y acciones. opts.add / opts.remove. */
 export function wordTile(w, opts = {}) {
   const i = wordInfo(w);
-  const inActive = () => { const c = getCollection(S.state.active); return !!c && !!c.words?.includes(w); };
   const t = h('div', { class: 'tile wtile' },
     h('div', { class: 'tile-main' },
       h('span', { class: 'hz wz' }, w),
       h('span', { class: 'wpy' }, i.py.split(' ').map((p, k) => [k ? ' ' : '', pyEl(p, S.state.settings.tones)])),
       i.g ? h('span', { class: 'wgl' }, i.g.split(/[;(]/)[0].trim(), i.en ? h('span', { class: 'en-tag' }, 'EN') : null) : null));
-  t.append(h('button', { class: 'tile-btn spk', type: 'button', title: 'Escuchar', 'aria-label': 'Escuchar', onclick: () => { if (!speak(w)) toast('Sin voz china en este dispositivo'); } }, icon('volume', 15)));
+  const acts = h('div', { class: 'tile-acts' }, speakBtn(w));
   if (opts.add) {
-    const b = h('button', { class: 'tile-btn add' + (inActive() ? ' on' : ''), type: 'button', title: 'Añadir a la colección', 'aria-label': 'Añadir', onclick: () => {
-      const c = activeCollection({ create: true });
-      const added = toggleWordInCollection(c, w);
-      b.replaceChildren(icon(added ? 'check' : 'plus', 15));
-      b.classList.toggle('on', added);
-      (added ? sfx.pop : sfx.remove)();
-      toast((added ? '+ ' : '− ') + c.name);
-      opts.onToggle?.(added);
-    } }, icon(inActive() ? 'check' : 'plus', 15));
-    t.append(b);
+    const b = toggleBtn(() => { const c = getCollection(S.state.active); return !!c && !!c.words?.includes(w); }, (c) => toggleWordInCollection(c, w));
+    b.addEventListener('toggled', (ev) => opts.onToggle?.(ev.detail));
+    acts.append(b);
   }
-  if (opts.remove) t.append(h('button', { class: 'tile-btn rm', type: 'button', title: 'Quitar', 'aria-label': 'Quitar', onclick: () => opts.remove(w) }, icon('x', 15)));
+  if (opts.remove) acts.append(actBtn('x', 'Quitar', 'rm', () => opts.remove(w)));
+  t.append(acts);
   return t;
 }
 
@@ -62,8 +67,10 @@ export function wordTile(w, opts = {}) {
 export function activeChip(onChange) {
   const label = h('span');
   const chip = h('button', { class: 'chip', type: 'button', title: 'Colección activa', onclick: () => pickCollection(() => { refresh(); onChange?.(); }) }, icon('layers', 16), label);
-  const refresh = () => { const c = activeCollection(); label.textContent = c ? c.name : '—'; };
+  const refresh = () => { const c = activeCollection(); label.textContent = c ? c.name : 'Colección'; };
   refresh();
+  const on = () => (chip.isConnected ? refresh() : window.removeEventListener('colchange', on));
+  window.addEventListener('colchange', on);
   return chip;
 }
 

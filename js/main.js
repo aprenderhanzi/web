@@ -13,11 +13,11 @@ const tabs = [
   ['#/', 'search', 'Buscar', /^#\/(h\/.*)?$/],
   ['#/c', 'layers', 'Colecciones', /^#\/c(\/.*)?$/],
   ['#/p', 'pen', 'Practicar', /^#\/p(\/.*)?$/],
-  ['#/a', 'chart', 'Análisis', /^#\/a$/],
+  ['#/a', 'chart', 'Progreso', /^#\/a$/],
 ];
 const nav = h('nav', { class: 'tabs' }, ...tabs.map(([href, ic, title], i) =>
-  h('a', { href, title, 'aria-label': title, class: 'tab' }, icon(ic, 24), i === 2 ? badge : null)));
-const settingsLink = h('a', { href: '#/s', class: 'ibtn', title: 'Ajustes', 'aria-label': 'Ajustes' }, icon('sliders'));
+  h('a', { href, title, 'aria-label': title, class: 'tab' }, icon(ic, 24), h('span', { class: 'lbl' }, title), i === 2 ? badge : null)));
+const settingsLink = h('a', { href: '#/s', class: 'ibtn lab', title: 'Ajustes', 'aria-label': 'Ajustes' }, icon('sliders', 22), h('span', { class: 'lbl' }, 'Ajustes'));
 const streakEl = h('a', { href: '#/a', class: 'streak', title: 'Racha de días', hidden: true }, icon('flame', 18), h('b'));
 const head = h('header', { class: 'top' }, h('a', { href: '#/', class: 'logo', 'aria-label': 'inicio' }, '字'), h('div', { class: 'row gap nomargin' }, streakEl, settingsLink));
 

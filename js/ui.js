@@ -58,18 +58,27 @@ const ICONS = {
   grid: '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>',
   volume: '<path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>',
   hash: '<path d="M9 4L7 20M17 4l-2 16M4 9h16M3.5 15h16"/>',
+  words: '<path d="M4 6h7M4 11h5M4 16h7"/><path d="M14 5l3.5 14M20 5l-3.5 14M14.5 13h5.5" stroke-width="1.8"/>',
+  book: '<path d="M4 5.5C6 4.5 9 4.5 12 6c3-1.5 6-1.5 8-.5V19c-2-1-5-1-8 .5-3-1.5-6-1.5-8-.5z"/><path d="M12 6v13.5"/>',
   star: '<path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8z"/>',
   share: '<circle cx="6" cy="12" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 11l8-4M8 13l8 4"/>',
 };
 export function icon(name, size = 22) {
-  const s = svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' });
+  const s = svg('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: 'ic' });
   const doc = new DOMParser().parseFromString(`<svg xmlns="${SVGNS}">${ICONS[name] || ''}</svg>`, 'image/svg+xml');
   for (const n of [...doc.documentElement.children]) s.append(document.importNode(n, true));
   return s;
 }
 
-export function iconBtn(name, title, onclick, cls = '') {
-  return h('button', { class: 'ibtn ' + cls, type: 'button', title, 'aria-label': title, onclick }, icon(name));
+const LABELS = {
+  '+ todos': 'Añadir todos', 'Practicar el trazo': 'Practicar', 'Números y flechas de los trazos': 'Números', 'Repetir animación': 'Repetir',
+  'Guardar todo para uso sin conexión (~30 MB)': 'Descargar', 'Cambiar/quitar contraseña': 'Contraseña', 'Cifrado con contraseña': 'Con contraseña', 'Atrás': '',
+  'OK': 'Listo',
+};
+/** Botón con icono + texto visible (el texto sale del título; '' = solo icono). */
+export function iconBtn(name, title, onclick, cls = '', label) {
+  const t = label ?? (title in LABELS ? LABELS[title] : (title.length <= 16 ? title : ''));
+  return h('button', { class: 'ibtn ' + cls + (t ? ' lab' : ''), type: 'button', title, 'aria-label': title, onclick }, icon(name, 22), t ? h('span', { class: 'lbl' }, t) : null);
 }
 
 export function toast(msg) {

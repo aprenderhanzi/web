@@ -53,6 +53,57 @@ export function wordInfo(w) {
   const py = [...w].map((c) => primaryPinyin(D.by.get(c)) || c).join(' ');
   return { w, t: w, py, g: es || '', en: false, known: false };
 }
+let wIdx = null;
+const strip = (s) => s.replace(/[^a-z0-9ü]/g, '');
+function buildWIdx() {
+  wIdx = [];
+  for (const k of D.wIndex.values()) {
+    const sy = k.py.split(/\s+/).map(parseSyllable);
+    const rank = [...k.w].reduce((a, c) => a + (D.by.get(c)?.f || 9999), 0) / k.w.length;
+    wIdx.push({ w: k.w, t: k.t, k0: sy.map((x) => x.base).join(''), k1: sy.map((x) => x.base + x.tone).join(''),
+      gf: fold((D.es.w[k.w] || '') + ' ' + (k.g || '')), es: !!D.es.w[k.w], rank });
+  }
+}
+/** Busca palabras por hanzi, pinyin (con o sin tonos) o significado (español/inglés). Requiere loadWords. */
+export function searchWords(q, limit = 60) {
+  q = q.trim();
+  if (!q || !D.wIndex) return [];
+  if (!wIdx) buildWIdx();
+  const sc = [];
+  if (hasHan(q)) {
+    const han = [...q].filter((c) => /\p{Script=Han}/u.test(c)).join('');
+    for (const x of wIdx) {
+      const i = x.w.indexOf(han), j = x.t.indexOf(han);
+      const p = i === 0 || j === 0 ? (x.w === han || x.t === han ? 0 : 1) : (i > 0 || j > 0 ? 2 : -1);
+      if (p >= 0) sc.push([p, x.w.length, x.rank, x.w]);
+    }
+  } else {
+    const pq = parseQuery(q);
+    if (pq) {
+      const toks = q.trim().toLowerCase().split(/\s+/).map(parseSyllable);
+      const hasTone = /[1-5āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(q);
+      const key = hasTone ? toks.map((x) => x.base + x.tone).join('') : strip(pq.base);
+      for (const x of wIdx) {
+        const h = hasTone ? x.k1 : x.k0;
+        const p = h === key ? 0 : h.startsWith(key) ? 1 : h.includes(key) ? 3 : -1;
+        if (p >= 0) sc.push([p, x.w.length, x.rank, x.w]);
+      }
+    }
+    const ql = fold(q);
+    if (ql.length > 1 && /^[\p{L}][\p{L}\s'-]*$/u.test(q)) {
+      const re = new RegExp('(^|[\\s;,(/])' + ql.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const have = new Set(sc.map((s) => s[3]));
+      for (const x of wIdx) if (!have.has(x.w) && re.test(x.gf)) sc.push([x.es ? 2 : 4, x.w.length, x.rank, x.w]);
+    }
+  }
+  sc.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  return sc.slice(0, limit).map((s) => s[3]);
+}
+export function topWords(limit = 60) {
+  if (!D.wIndex) return [];
+  if (!wIdx) buildWIdx();
+  return wIdx.filter((x) => x.es).sort((a, b) => a.rank - b.rank || a.w.length - b.w.length).slice(0, limit).map((x) => x.w);
+}
 export const hasWordRun = (s) => /\p{Script=Han}{2,}/u.test(s);
 export const wordRuns = (s) => (s.match(/\p{Script=Han}{2,}/gu) || []).slice(0, 4);
 

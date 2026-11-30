@@ -1,7 +1,7 @@
 import { h, icon, iconBtn, pyEl, toast, askText, fmtDate } from '../ui.js';
 import { D, entry, loadWords, wordKey, similar, rankTier, charDataLoader, cssVar, allowed, defOf, defText, hintOf, wordGloss } from '../data.js';
 import { S, save, createCollection, toggleInCollection, toggleWordInCollection, activeCollection, getCollection } from '../store.js';
-import { tile, linkTo, bar } from '../components.js';
+import { tile, linkTo, bar, toggleBtn, speakBtn } from '../components.js';
 import { overlay, steps, loadChar } from '../strokes.js';
 import { sfx, speak } from '../sound.js';
 import { FACETS, FACET_NAMES, getCard, retr, mastery } from '../srs.js';
@@ -138,20 +138,17 @@ export async function render(root, ch) {
   root.append(wordsSec);
   loadWords().then((W) => {
     if (dead) return;
-    const ws = (W[wordKey(e)] || []).filter(([s]) => wordGloss(s));
+    const ws = (W[wordKey(e)] || []).slice(0, 40);
     if (!ws.length) return;
-    wordsSec.append(h('h3', {}, 'Palabras'));
-    for (const [s, t, py] of ws) {
+    wordsSec.append(h('h3', {}, 'Palabras con ' + ch));
+    for (const [s, t, py, g] of ws) {
       const wd = script === 't' ? t : s;
-      const inCol = () => !!activeCollection()?.words?.includes(s);
-      const add = h('button', { class: 'tile-btn inl' + (inCol() ? ' on' : ''), type: 'button', title: 'Añadir palabra a la colección', 'aria-label': 'Añadir palabra', onclick: () => {
-        const c = activeCollection({ create: true });
-        const added = toggleWordInCollection(c, s);
-        add.replaceChildren(icon(added ? 'check' : 'plus', 15)); add.classList.toggle('on', added);
-        (added ? sfx.pop : sfx.remove)(); toast((added ? '+ ' : '− ') + c.name);
-      } }, icon(inCol() ? 'check' : 'plus', 15));
-      const spk = h('button', { class: 'tile-btn inl', type: 'button', title: 'Escuchar', 'aria-label': 'Escuchar', onclick: () => { if (!speak(s)) toast('Sin voz china en este dispositivo'); } }, icon('volume', 15));
-      wordsSec.append(h('div', { class: 'word' }, h('span', { class: 'hzw' }, wd), h('span', { class: 'mute' }, py), h('span', { class: 'gloss' }, wordGloss(s)), spk, add));
+      const es = wordGloss(s);
+      const gl = es || (g || '').split(/[;(]/)[0].trim();
+      wordsSec.append(h('div', { class: 'word' },
+        h('div', { class: 'wline' }, h('span', { class: 'hzw' }, wd), h('span', { class: 'mute' }, py)),
+        h('div', { class: 'gloss' }, gl, es ? null : h('span', { class: 'en-tag' }, 'EN')),
+        h('div', { class: 'tile-acts' }, speakBtn(s), toggleBtn(() => !!activeCollection()?.words?.includes(s), (c) => toggleWordInCollection(c, s)))));
     }
   });
 

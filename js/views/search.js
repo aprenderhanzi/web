@@ -1,10 +1,12 @@
 import { h, icon, iconBtn, toast } from '../ui.js';
-import { D, search, hanOf, hasHan, entry, loadWords, hasWordRun, wordRuns } from '../data.js';
+import { D, search, searchWords, topWords, hanOf, hasHan, entry, loadWords, hasWordRun, wordRuns } from '../data.js';
 import { S, save, activeCollection, toggleInCollection } from '../store.js';
 import { tile, wordTile, activeChip, drawPad, initLookup, recognize } from '../components.js';
 
 export async function render(root) {
   let mode = sessionStorage.getItem('mode') || 'k';
+  let scope = sessionStorage.getItem('scope') || 'c';
+  const scopeEl = h('div', { class: 'seg scope' });
   const seg = h('div', { class: 'seg' });
   const resultsEl = h('div', { class: 'grid' });
   const body = h('div', { class: 'search-body' });
@@ -15,8 +17,13 @@ export async function render(root) {
   const setMode = (m) => { mode = m; sessionStorage.setItem('mode', m); drawMode(); };
   function drawSeg() {
     seg.replaceChildren(
-      h('button', { class: mode === 'k' ? 'on' : '', type: 'button', title: 'Teclado (pinyin / español)', 'aria-label': 'teclado', onclick: () => setMode('k') }, icon('keyboard')),
-      h('button', { class: mode === 'd' ? 'on' : '', type: 'button', title: 'Dibujar a mano', 'aria-label': 'dibujar', onclick: () => setMode('d') }, icon('pen')));
+      h('button', { class: 'lab ' + (mode === 'k' ? 'on' : ''), type: 'button', title: 'Escribir pinyin, hanzi o español', onclick: () => setMode('k') }, icon('keyboard', 20), h('span', { class: 'lbl' }, 'Escribir')),
+      h('button', { class: 'lab ' + (mode === 'd' ? 'on' : ''), type: 'button', title: 'Dibujar a mano', onclick: () => setMode('d') }, icon('pen', 20), h('span', { class: 'lbl' }, 'Dibujar')));
+  }
+  function drawScope() {
+    scopeEl.replaceChildren(
+      h('button', { class: 'lab ' + (scope === 'c' ? 'on' : ''), type: 'button', onclick: () => { scope = 'c'; sessionStorage.setItem('scope', 'c'); drawScope(); doSearch(); } }, icon('grid', 18), h('span', { class: 'lbl' }, 'Caracteres')),
+      h('button', { class: 'lab ' + (scope === 'w' ? 'on' : ''), type: 'button', onclick: () => { scope = 'w'; sessionStorage.setItem('scope', 'w'); drawScope(); doSearch(); } }, icon('book', 18), h('span', { class: 'lbl' }, 'Palabras')));
   }
   const showTiles = (list, extra) => {
     resultsEl.replaceChildren(...list.map((e) => tile(e, { add: true })));
@@ -29,10 +36,11 @@ export async function render(root) {
     pad?.destroy(); pad = null;
     body.replaceChildren();
     if (mode === 'k') {
-      input = h('input', { class: 'inp big', type: 'search', placeholder: 'pinyin · 汉字 · español', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', 'aria-label': 'buscar' });
+      input = h('input', { class: 'inp big', type: 'search', placeholder: 'Escribe pinyin, 汉字 o español…', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'search', 'aria-label': 'buscar' });
       let t;
       input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(doSearch, 80); });
-      body.append(input);
+      drawScope();
+      body.append(input, scopeEl);
       if (matchMedia('(pointer:fine)').matches) setTimeout(() => input.focus(), 30);
       doSearch();
     } else {
@@ -43,8 +51,22 @@ export async function render(root) {
       initLookup();
     }
   }
+  function doWords() {
+    const q = input.value.trim(), my = ++wtoken;
+    loadWords().then(() => {
+      if (my !== wtoken || !input) return;
+      let ws = q ? searchWords(q) : topWords(60);
+      if (q && hasWordRun(q) && !ws.includes(q.match(/\p{Script=Han}{2,}/u)?.[0])) ws = [...wordRuns(q).slice(0, 1), ...ws];
+      resultsEl.replaceChildren(...(ws.length ? ws.map((w) => wordTile(w, { add: true })) : [h('p', { class: 'mute empty span-all' }, 'Sin resultados')]));
+      resultsEl.classList.add('wide');
+    });
+  }
+  let wtoken = 0;
   function doSearch() {
     const q = input.value.trim();
+    resultsEl.classList.toggle('wide', scope === 'w');
+    if (scope === 'w') { doWords(); return; }
+    wtoken++;
     if (!q) { showTiles(D.ranked.filter((e) => e.k !== 'T' || S.state.settings.script !== 's').slice(0, 72)); return; }
     const res = search(q, S.state.settings.script);
     showTiles(res);
