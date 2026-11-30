@@ -1,5 +1,5 @@
 // Service worker: funciona sin conexión. Todo es del mismo origen (sin terceros).
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CORE = `core-${VERSION}`;
 const DATA = 'data-1'; // trazos, voces y diccionarios: no se borra al actualizar la app (subir el número si cambian)
 const SHELL = [
@@ -7,7 +7,7 @@ const SHELL = [
   'js/main.js', 'js/ui.js', 'js/data.js', 'js/store.js', 'js/crypto.js', 'js/srs.js', 'js/pinyin.js', 'js/components.js', 'js/strokes.js', 'js/sound.js', 'js/confetti.js', 'js/views/words.js',
   'js/views/search.js', 'js/views/char.js', 'js/views/collections.js', 'js/views/practice.js', 'js/views/stats.js', 'js/views/settings.js',
   'vendor/hanzi-writer.min.js', 'vendor/hanzilookup.min.js', 'vendor/ts-fsrs.mjs',
-  'data/dict.json', 'data/words.json', 'data/es.json', 'data/hsk.json', 'audio/index.json', 'js/pwa.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
+  'data/dict.json', 'data/words.json', 'data/es.json', 'data/hsk.json', 'data/ugr.json', 'audio/index.json', 'js/pwa.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];
 
 self.addEventListener('install', (e) => {

@@ -1,6 +1,6 @@
 import { h, icon, iconBtn, askText, confirmDialog, toast } from '../ui.js';
 import { search, hanOf, hasHan, entry, D, loadWords, loadLex, hasWordRun, wordRuns, searchWords } from '../data.js';
-import { S, save, createCollection, getCollection } from '../store.js';
+import { S, save, createCollection, getCollection, addCourseCollection } from '../store.js';
 import { tile, wordTile, bar } from '../components.js';
 import { mastery, charLevel, dueCards, FACETS, hasCards } from '../srs.js';
 import { sfx } from '../sound.js';
@@ -43,6 +43,18 @@ function hskSection(redraw) {
   return box;
 }
 
+/** Colección del curso (por defecto); aquí se puede recuperar si se borró. */
+function courseSection(redraw) {
+  const u = D.ugr;
+  if (!u) return null;
+  const ex = S.state.collections.find((x) => x.name === u.name);
+  return h('section', { class: 'sec hsk-sec' }, h('h3', {}, 'Mi curso'),
+    h('div', { class: 'hsk-card' },
+      h('div', { class: 'hsk-info' }, h('strong', {}, u.name), h('span', { class: 'mute' }, `${u.chars.length} caracteres · ${u.words.length} palabras`)),
+      ex ? h('a', { class: 'ibtn lab', href: '#/c/' + ex.id }, icon('next', 20), h('span', { class: 'lbl' }, 'Abrir'))
+         : iconBtn('plus', 'Crear', () => { addCourseCollection(u); sfx.pop(); redraw(); }, 'primary')));
+}
+
 function stats(c) {
   const all = [...c.chars, ...(c.words || [])];
   const ms = all.map((x) => mastery(x)).filter((x) => x != null);
@@ -66,6 +78,8 @@ export async function list(root) {
       st.due ? h('span', { class: 'badge' }, st.due) : null));
   }
   if (S.state.collections.length) root.append(grid);
+  const cs = courseSection(redraw);
+  if (cs) root.append(cs);
   root.append(hskSection(redraw));
 }
 

@@ -1,6 +1,6 @@
 import { h, icon } from './ui.js';
-import { loadData } from './data.js';
-import { init as initStore, unlock, S } from './store.js';
+import { loadData, D } from './data.js';
+import { init as initStore, unlock, S, addCourseCollection } from './store.js';
 import { dueCount, streak } from './srs.js';
 import { sfx } from './sound.js';
 
@@ -78,6 +78,10 @@ async function boot() {
   const [, st] = await Promise.all([loadData(), initStore()]);
   if (st.locked) await lockScreen();
   applyTheme();
+  if (D.ugr && !S.state.seeded?.ugr1) { // colección por defecto, una sola vez
+    S.state.seeded = { ...(S.state.seeded || {}), ugr1: 1 };
+    addCourseCollection(D.ugr);
+  }
   app.replaceChildren(head, view, nav);
   addEventListener('hashchange', route);
   document.addEventListener('pointerdown', (e) => { if (e.target.closest?.('button:not(:disabled), a.tab, .chip, .ibtn')) sfx.tap(); }, { passive: true });

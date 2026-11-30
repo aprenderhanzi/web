@@ -7,12 +7,15 @@ export const D = { list: [], by: new Map(), bySyl: new Map(), parents: new Map()
 export const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export async function loadData() {
-  const [res, es] = await Promise.all([
+  const [res, es, ugr] = await Promise.all([
     fetch('data/dict.json'),
     fetch('data/es.json').then((r) => r.json()).catch(() => null),
+    fetch('data/ugr.json').then((r) => r.json()).catch(() => null),
   ]);
   D.list = await res.json();
   if (es) D.es = es;
+  D.ugr = ugr;
+  if (ugr) Object.assign(D.es.w, ugr.g); // glosas del libro del curso (prioridad)
   for (const e of D.list) {
     D.by.set(e.c, e);
     for (const p of e.p) {
@@ -41,6 +44,7 @@ const baseWords = () => {
       D.words = w;
       D.wIndex = new Map();
       for (const list of Object.values(w)) for (const [s, t, py, g] of list) if (!D.wIndex.has(s)) D.wIndex.set(s, { w: s, t, py, g });
+      for (const [s, py] of Object.entries(D.ugr?.p || {})) if (!D.wIndex.has(s)) D.wIndex.set(s, { w: s, t: s, py, g: '', lv: 0 });
       return w;
     });
   }

@@ -140,6 +140,17 @@ export function activeCollection({ create = false } = {}) {
   if (!c && create) c = createCollection('Mi colección');
   return c;
 }
+/** Colección del curso (data/ugr.json). Crea o devuelve la existente por nombre. */
+export function addCourseCollection(u) {
+  let c = S.state.collections.find((x) => x.name === u.name);
+  if (c) return c;
+  const prev = S.state.active;
+  c = createCollection(u.name);
+  if (prev && getCollection(prev)) S.state.active = prev;
+  c.chars = u.chars.slice(); c.words = u.words.slice();
+  save();
+  return c;
+}
 export function toggleWordInCollection(c, w) {
   c.words ||= [];
   const i = c.words.indexOf(w);
