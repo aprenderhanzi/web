@@ -14,6 +14,7 @@ Esta app es 100% estática y autoalojada. Componentes de terceros incluidos:
 | [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) | niveles HSK 1-9, pinyin y orden de frecuencia (`data/lex.json`) | MIT (definiciones de CC-CEDICT, CC BY-SA 4.0) |
 | Diccionario de palabras (`data/lex.json`, `data/lex2.json`) | ~105 000 palabras: HSK + CC-CEDICT, ordenadas por nivel/frecuencia | CC BY-SA 4.0 |
 | [SUBTLEX-CH](http://crr.ugent.be/programs-data/subtitle-frequencies/subtlex-ch) · Jun Da | frecuencias de palabras y caracteres | uso académico, con atribución |
+| Voces (`audio/f`, `audio/m`) | sílabas grabadas por una mujer y un hombre, recortadas y recodificadas a MP3 mono; vía el proyecto [pwa-jiayou](https://github.com/danibram/pwa-jiayou) | 數位發展部，CNS11643中文標準交換碼全字庫網站, https://www.cns11643.gov.tw — Licencia de datos abiertos del gobierno de Taiwán, versión 1 |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | planificador de repetición espaciada FSRS (`vendor/ts-fsrs.mjs`) | MIT |
 
 Los datos derivados en `data/` (sujetos a CC BY-SA 4.0 y Arphic/LGPL) deben conservar esta atribución si se redistribuyen.

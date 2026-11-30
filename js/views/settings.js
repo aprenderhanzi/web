@@ -1,6 +1,6 @@
 import { h, icon, iconBtn, toast, confirmDialog, askPassword, sheet } from '../ui.js';
 import { D } from '../data.js';
-import { sfx } from '../sound.js';
+import { sfx, speak } from '../sound.js';
 import { S, save, persist, setPassphrase, isEncrypted, exportBlob, parseImport, replaceState, dbWipe, defaults } from '../store.js';
 
 export async function render(root, { applyTheme }) {
@@ -18,6 +18,7 @@ export async function render(root, { applyTheme }) {
   root.append(
     row('Escritura', seg([['s', 'Simpl.', 'Simplificado'], ['t', 'Trad.', 'Tradicional'], ['both', 'Ambos', 'Simplificado y tradicional']], () => st.script, (v) => { st.script = v; save(); })),
     row('Tonos', seg([[true, '●', 'Colores de tono'], [false, '○', 'Sin color']], () => st.tones, (v) => { st.tones = v; save(); })),
+    row('Voz', seg([['f', 'Mujer', 'Voz de mujer'], ['m', 'Hombre', 'Voz de hombre'], ['t', 'Sistema', 'Voz del dispositivo']], () => st.voice || 'f', (v) => { st.voice = v; save(); speak('你好'); })),
     row('Sonido', seg([[true, '🔊', 'Sonido activado'], [false, '🔇', 'Silencio']], () => st.sound, (v) => { st.sound = v; save(); if (v) sfx.ok(); })),
     row('Tema', seg([['auto', 'Auto', 'Automático'], ['light', '☀', 'Claro'], ['dark', '☾', 'Oscuro']], () => st.theme, (v) => { st.theme = v; save(); applyTheme(); })));
 
@@ -33,12 +34,17 @@ export async function render(root, { applyTheme }) {
 
   // --- offline completo ---
   const prog = h('span', { class: 'mute' });
-  const offBtn = iconBtn('download', 'Guardar todo para uso sin conexión (~30 MB)', async () => {
+  const offBtn = iconBtn('download', 'Guardar todo para uso sin conexión (~45 MB)', async () => {
     offBtn.disabled = true;
     const n = Math.max(...D.list.map((e) => e.h)) + 1;
     try {
       await fetch('vendor/mmah.json');
       for (let i = 0; i < n; i++) { await fetch(`data/strokes/${String(i).padStart(3, '0')}.json`); prog.textContent = `${i + 1}/${n}`; }
+      for (const f of ['data/lex.json', 'data/hsk.json']) await fetch(f);
+      if ((st.voice || 'f') !== 't') {
+        const clips = await (await fetch('audio/index.json')).json();
+        for (let i = 0; i < clips.length; i++) { await fetch(`audio/${st.voice || 'f'}/${clips[i]}.mp3`); if (i % 25 === 0) prog.textContent = `voz ${i}/${clips.length}`; }
+      }
       prog.textContent = '✓';
     } catch { prog.textContent = '✗'; }
     offBtn.disabled = false;
