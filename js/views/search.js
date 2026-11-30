@@ -1,7 +1,7 @@
 import { h, icon, iconBtn, toast } from '../ui.js';
-import { D, search, hanOf, hasHan, entry } from '../data.js';
+import { D, search, hanOf, hasHan, entry, loadWords, hasWordRun, wordRuns } from '../data.js';
 import { S, save, activeCollection, toggleInCollection } from '../store.js';
-import { tile, activeChip, drawPad, initLookup, recognize } from '../components.js';
+import { tile, wordTile, activeChip, drawPad, initLookup, recognize } from '../components.js';
 
 export async function render(root) {
   let mode = sessionStorage.getItem('mode') || 'k';
@@ -57,6 +57,7 @@ export async function render(root) {
       }, 'addall');
       resultsEl.prepend(h('div', { class: 'span-all' }, all));
     }
+    if (hasWordRun(q)) loadWords().then(() => { if (input && input.value.trim() === q) resultsEl.prepend(...wordRuns(q).map((w) => wordTile(w, { add: true }))); });
   }
   async function onStrokes(strokes) {
     const my = ++token;

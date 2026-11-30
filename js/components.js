@@ -1,6 +1,7 @@
 import { h, icon, pyEl, toast, sheet, iconBtn, askText } from './ui.js';
-import { S, save, activeCollection, toggleInCollection, createCollection, getCollection } from './store.js';
-import { primaryPinyin, cssVar } from './data.js';
+import { S, save, activeCollection, toggleInCollection, toggleWordInCollection, createCollection, getCollection } from './store.js';
+import { primaryPinyin, cssVar, wordInfo } from './data.js';
+import { sfx, speak } from './sound.js';
 import { charLevel } from './srs.js';
 
 export const linkTo = (ch) => '#/h/' + encodeURIComponent(ch);
@@ -21,12 +22,39 @@ export function tile(e, opts = {}) {
       const added = toggleInCollection(c, e.c);
       b.replaceChildren(icon(added ? 'check' : 'plus', 15));
       b.classList.toggle('on', added);
+      (added ? sfx.pop : sfx.remove)();
       toast((added ? '+ ' : '− ') + c.name);
       opts.onToggle?.(added);
     }, 'add' + (inActive() ? ' on' : ''));
     t.append(b);
   }
   if (opts.remove) t.append(miniBtn('x', '×', () => opts.remove(e.c), 'rm'));
+  return t;
+}
+
+/** Casilla de palabra (2+ caracteres): hanzi, pinyin y significado. opts.add / opts.remove. */
+export function wordTile(w, opts = {}) {
+  const i = wordInfo(w);
+  const inActive = () => { const c = getCollection(S.state.active); return !!c && !!c.words?.includes(w); };
+  const t = h('div', { class: 'tile wtile' },
+    h('div', { class: 'tile-main' },
+      h('span', { class: 'hz wz' }, w),
+      h('span', { class: 'wpy' }, i.py.split(' ').map((p, k) => [k ? ' ' : '', pyEl(p, S.state.settings.tones)])),
+      i.g ? h('span', { class: 'wgl' }, i.g.split(/[;(]/)[0].trim(), i.en ? h('span', { class: 'en-tag' }, 'EN') : null) : null));
+  t.append(h('button', { class: 'tile-btn spk', type: 'button', title: 'Escuchar', 'aria-label': 'Escuchar', onclick: () => { if (!speak(w)) toast('Sin voz china en este dispositivo'); } }, icon('volume', 15)));
+  if (opts.add) {
+    const b = h('button', { class: 'tile-btn add' + (inActive() ? ' on' : ''), type: 'button', title: 'Añadir a la colección', 'aria-label': 'Añadir', onclick: () => {
+      const c = activeCollection({ create: true });
+      const added = toggleWordInCollection(c, w);
+      b.replaceChildren(icon(added ? 'check' : 'plus', 15));
+      b.classList.toggle('on', added);
+      (added ? sfx.pop : sfx.remove)();
+      toast((added ? '+ ' : '− ') + c.name);
+      opts.onToggle?.(added);
+    } }, icon(inActive() ? 'check' : 'plus', 15));
+    t.append(b);
+  }
+  if (opts.remove) t.append(h('button', { class: 'tile-btn rm', type: 'button', title: 'Quitar', 'aria-label': 'Quitar', onclick: () => opts.remove(w) }, icon('x', 15)));
   return t;
 }
 
@@ -45,7 +73,7 @@ export function pickCollection(done) {
     const draw = () => {
       list.replaceChildren(...S.state.collections.map((c) =>
         h('button', { class: 'pick-item' + (c.id === S.state.active ? ' on' : ''), type: 'button', onclick: () => { S.state.active = c.id; save(); close(); done?.(); } },
-          h('span', {}, c.name), h('small', {}, c.chars.length))));
+          h('span', {}, c.name), h('small', {}, c.chars.length + (c.words?.length || 0)))));
     };
     draw();
     box.append(list, h('div', { class: 'row end' },

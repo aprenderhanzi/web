@@ -6,7 +6,7 @@ const LOG_MAX = 30000;
 
 export const defaults = () => ({
   v: 1,
-  settings: { script: 'both', tones: true, theme: 'auto', newPerDay: 8, retention: 0.9, facets: ['p', 'm', 'w'] },
+  settings: { script: 'both', tones: true, theme: 'auto', newPerDay: 8, retention: 0.9, facets: ['p', 'm', 'w'], sound: true, strokeNums: true },
   collections: [],
   cards: {},
   log: [],
@@ -55,6 +55,7 @@ export async function dbWipe() {
 function migrate(s) {
   const d = defaults();
   const o = { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) }, errs: { ...d.errs, ...(s.errs || {}) } };
+  o.collections = o.collections.map((c) => ({ words: [], ...c }));
   return o;
 }
 
@@ -127,7 +128,7 @@ export async function replaceState(s) { S.state = s; await persist(); }
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export function getCollection(id) { return S.state.collections.find((c) => c.id === id); }
 export function createCollection(name) {
-  const c = { id: uid(), name: name || '…', chars: [], created: Date.now() };
+  const c = { id: uid(), name: name || '…', chars: [], words: [], created: Date.now() };
   S.state.collections.push(c);
   S.state.active = c.id;
   save();
@@ -138,6 +139,13 @@ export function activeCollection({ create = false } = {}) {
   if (!c && S.state.collections.length) { c = S.state.collections[0]; S.state.active = c.id; }
   if (!c && create) c = createCollection('Mi colección');
   return c;
+}
+export function toggleWordInCollection(c, w) {
+  c.words ||= [];
+  const i = c.words.indexOf(w);
+  if (i >= 0) c.words.splice(i, 1); else c.words.push(w);
+  save();
+  return i < 0;
 }
 export function toggleInCollection(c, ch) {
   const i = c.chars.indexOf(ch);

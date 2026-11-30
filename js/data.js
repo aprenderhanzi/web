@@ -35,9 +35,26 @@ export async function loadData() {
 }
 let wordsP = null;
 export function loadWords() {
-  if (!wordsP) wordsP = fetch('data/words.json').then((r) => r.json()).then((w) => (D.words = w));
+  if (!wordsP) {
+    wordsP = fetch('data/words.json').then((r) => r.json()).then((w) => {
+      D.words = w;
+      D.wIndex = new Map();
+      for (const list of Object.values(w)) for (const [s, t, py, g] of list) if (!D.wIndex.has(s)) D.wIndex.set(s, { w: s, t, py, g });
+      return w;
+    });
+  }
   return wordsP;
 }
+/** Datos de una palabra (requiere loadWords). Si no está en el diccionario, se compone el pinyin carácter a carácter. */
+export function wordInfo(w) {
+  const k = D.wIndex?.get(w);
+  const es = D.es.w[w];
+  if (k) return { w, t: k.t, py: k.py, g: es || k.g, en: !es, known: true };
+  const py = [...w].map((c) => primaryPinyin(D.by.get(c)) || c).join(' ');
+  return { w, t: w, py, g: es || '', en: false, known: false };
+}
+export const hasWordRun = (s) => /\p{Script=Han}{2,}/u.test(s);
+export const wordRuns = (s) => (s.match(/\p{Script=Han}{2,}/gu) || []).slice(0, 4);
 
 export const entry = (ch) => D.by.get(ch);
 /** Significado en español; si falta, el inglés original (marcado con en=true). */

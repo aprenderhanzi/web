@@ -11,7 +11,8 @@ const sec = (title, ...kids) => h('section', { class: 'sec' }, h('h3', {}, title
 export async function render(root) {
   const st = S.state, now = Date.now();
   const cardEntries = Object.entries(st.cards).filter(([, c]) => c.state !== 0);
-  const studied = [...new Set(cardEntries.map(([k]) => k.split('|')[0]))];
+  const studied = [...new Set(cardEntries.map(([k]) => k.split('|')[0]))].filter((c) => [...c].length === 1);
+  const wordsStudied = new Set(cardEntries.map(([k]) => k.split('|')[0]).filter((c) => [...c].length > 1)).size;
 
   if (!studied.length) {
     root.append(h('h2', { class: 'title' }, icon('chart')), h('p', { class: 'empty' }, h('a', { href: '#/p' }, icon('pen', 30))));
@@ -28,7 +29,7 @@ export async function render(root) {
   const matureN = studied.filter((c) => charLevel(c) === 'mature').length;
   const kpi = (v, l, cls = '') => h('div', { class: 'kpi ' + cls }, h('b', {}, v), h('small', {}, l));
   root.append(h('div', { class: 'kpis' },
-    kpi(studied.length, 'Caracteres'), kpi(matureN, 'Dominados'), kpi(Math.round(ret30 * 100) + '%', 'Retención 30d'),
+    kpi(studied.length, 'Caracteres'), kpi(wordsStudied, 'Palabras'), kpi(matureN, 'Dominados'), kpi(Math.round(ret30 * 100) + '%', 'Retención 30d'),
     kpi(streak(), 'Racha'), kpi(today.n, 'Hoy')));
 
   // ---------- actividad (calendario) ----------

@@ -1,19 +1,23 @@
 import { h, icon, iconBtn, pyEl, shortDef, shuffle, toast, dayKey } from '../ui.js';
-import { D, entry, primaryPinyin, similar, allowed, charDataLoader, cssVar, prefetchStrokes, defText } from '../data.js';
+import { D, entry, primaryPinyin, similar, allowed, charDataLoader, cssVar, prefetchStrokes, defText, loadWords } from '../data.js';
+import { sfx, speak } from '../sound.js';
+import { wordIntro, wordTest } from './words.js';
+import confetti from '../confetti.js';
 import { S, save, getCollection } from '../store.js';
 import { parseSyllable, withTone } from '../pinyin.js';
 import { linkTo, bar } from '../components.js';
-import { FACETS, FACET_NAMES, Rating, ensureCards, getCard, grade, record, bump, dueCards, introducedToday, charLevel, hasCards, retr } from '../srs.js';
+import { FACETS, FACET_NAMES, isWord, facetsFor, Rating, ensureCards, getCard, grade, record, bump, dueCards, introducedToday, charLevel, hasCards, retr } from '../srs.js';
 
 const THRESH = { p: [2200, 7000], m: [3500, 10000] }; // [fácil <, difícil >]
 const SESSION_NEW_MAX = 30;
 
 // ---------- pantalla de inicio ----------
 export async function render(root, id) {
+  await loadWords();
   const scopeId = id && getCollection(id) ? id : null;
   const cols = S.state.collections;
   const facets = S.state.settings.facets.slice();
-  const scopeChars = () => (scopeId ? getCollection(scopeId).chars : [...new Set(cols.flatMap((c) => c.chars))]);
+  const scopeChars = () => (scopeId ? [...getCollection(scopeId).chars, ...(getCollection(scopeId).words || [])] : [...new Set(cols.flatMap((c) => [...c.chars, ...(c.words || [])]))]);
 
   const info = h('div', { class: 'practice-info' });
   const chips = h('div', { class: 'chips' });
@@ -53,8 +57,9 @@ export async function render(root, id) {
     fresh.forEach((ch, i) => {
       const pos = Math.min(queue.length, i * 3);
       queue.splice(pos, 0, { type: 'intro', ch });
-      queue.splice(pos + 1, 0, { type: 'test', ch, fc: facets[0], fresh: true });
-      facets.slice(1).forEach((f, k) => queue.splice(Math.min(queue.length, pos + 2 + (k + 1) * 5), 0, { type: 'test', ch, fc: f, fresh: true }));
+      const fcs = facetsFor(ch, facets);
+      queue.splice(pos + 1, 0, { type: 'test', ch, fc: fcs[0], fresh: true });
+      fcs.slice(1).forEach((f, k) => queue.splice(Math.min(queue.length, pos + 2 + (k + 1) * 5), 0, { type: 'test', ch, fc: f, fresh: true }));
     });
     if (!queue.length) return;
     root.replaceChildren();
@@ -109,7 +114,7 @@ function runSession(root, queue, facets, onExit) {
     if (idx >= queue.length) return finish(false);
     upd();
     const item = queue[idx++];
-    if (item.type === 'intro') current = introCard(stage, item, next);
+    if (item.type === 'intro') current = isWord(item.ch) ? wordIntro(stage, item, next) : introCard(stage, item, next);
     else current = testCard(stage, item, (res) => answered(item, res), next);
   }
 
@@ -137,6 +142,7 @@ function runSession(root, queue, facets, onExit) {
     stage.replaceChildren();
     const acc = done ? Math.round((correct / done) * 100) : 0;
     const dueAfter = dueCards([...new Set(queue.map((q) => q.ch))], facets, Date.now() + 86400000, 0).length;
+    if (done && acc >= 60) { sfx.done(); confetti(root, Math.min(160, 40 + done * 4)); } else if (done) sfx.flip();
     stage.append(h('div', { class: 'summary' },
       h('div', { class: 'big-num' }, acc + '%'),
       h('div', { class: 'row center gap' }, h('span', { class: 'stat' }, h('b', {}, done), h('small', {}, 'Hechos')), h('span', { class: 'stat' }, h('b', {}, newlyLearned.size), h('small', {}, 'Nuevos')),
@@ -153,9 +159,10 @@ function runSession(root, queue, facets, onExit) {
 function introCard(stage, item, next) {
   const e = entry(item.ch);
   prefetchStrokes(item.ch);
-  const box = h('div', { class: 'writer small' });
+  const SZ1 = Math.min(200, innerWidth - 56);
+  const box = h('div', { class: 'writer small', style: { '--sz': SZ1 + 'px' } });
   const w = window.HanziWriter.create(box, item.ch, {
-    width: 200, height: 200, padding: 12, showOutline: true, showCharacter: false, strokeColor: cssVar('--ink'),
+    width: Math.min(200, innerWidth - 56), height: Math.min(200, innerWidth - 56), padding: 12, showOutline: true, showCharacter: false, strokeColor: cssVar('--ink'),
     outlineColor: cssVar('--outline'), radicalColor: cssVar('--accent'), strokeAnimationSpeed: 1.2, delayBetweenStrokes: 250, charDataLoader,
   });
   let tm;
@@ -174,6 +181,7 @@ function introCard(stage, item, next) {
 }
 
 function testCard(stage, item, report, advance) {
+  if (isWord(item.ch)) return wordTest(stage, item, report, advance);
   const e = entry(item.ch);
   const t0 = performance.now();
   const rate = (fc, ok, tms) => {
@@ -204,7 +212,8 @@ function testCard(stage, item, report, advance) {
       const tms = performance.now() - t0;
       const rating = rate(item.fc, isOk, tms);
       btns.forEach((x) => { if (x.dataset.ok === '1') x.classList.add('ok'); });
-      if (!isOk) b.classList.add('bad');
+      if (!isOk) b.classList.add('bad'); else b.classList.add('pulse');
+      (isOk ? sfx.ok : sfx.bad)();
       let errs = null;
       if (!isOk) {
         errs = () => {
@@ -238,7 +247,8 @@ function testCard(stage, item, report, advance) {
 }
 
 function writeCard(stage, item, e, t0, report, advance0) {
-  const box = h('div', { class: 'writer' });
+  const SZ2 = Math.max(180, Math.min(260, innerWidth - 56, innerHeight - 380));
+  const box = h('div', { class: 'writer', style: { '--sz': SZ2 + 'px' } });
   const fb = h('div', { class: 'feedback' });
   const hintBtn = iconBtn('eye', 'Pista', () => { hinted = true; writer.showOutline(); setTimeout(() => writer.hideOutline(), 1100); }, '');
   const giveBtn = iconBtn('x', 'Rendirse', () => finish(false, true), '');
@@ -246,7 +256,7 @@ function writeCard(stage, item, e, t0, report, advance0) {
   let hinted = false, finished = false, timer;
   const advance = () => { clearTimeout(timer); advance0(); };
   const writer = window.HanziWriter.create(box, e.c, {
-    width: 260, height: 260, padding: 14, showOutline: false, showCharacter: false, strokeColor: cssVar('--ink'),
+    width: Math.max(180, Math.min(260, innerWidth - 56, innerHeight - 380)), height: Math.max(180, Math.min(260, innerWidth - 56, innerHeight - 380)), padding: 14, showOutline: false, showCharacter: false, strokeColor: cssVar('--ink'),
     outlineColor: cssVar('--outline'), drawingColor: cssVar('--ink'), highlightColor: cssVar('--accent'), drawingWidth: 14, strokeAnimationSpeed: 1.3, delayBetweenStrokes: 200, charDataLoader,
   });
   stage.append(h('div', { class: 'test write' }, h('span', { class: 'facet-tag' }, FACET_NAMES.w),
@@ -256,7 +266,8 @@ function writeCard(stage, item, e, t0, report, advance0) {
   const strokeCount = e.n;
   writer.quiz({
     showHintAfterMisses: 3, leniency: 1.15,
-    onMistake: (d) => { mistakesByStroke[d.strokeNum] = (mistakesByStroke[d.strokeNum] || 0) + 1; },
+    onMistake: (d) => { mistakesByStroke[d.strokeNum] = (mistakesByStroke[d.strokeNum] || 0) + 1; sfx.bad(); },
+    onCorrectStroke: () => sfx.stroke(),
     onComplete: (d) => finish(true, false, d.totalMistakes),
   });
   function finish(complete, gave, totalMistakes = 0) {
@@ -276,6 +287,7 @@ function writeCard(stage, item, e, t0, report, advance0) {
       }
       for (let i = 0; i < (S.state.errs.strokes[e.c]?.length || 0); i++) if (S.state.errs.strokes[e.c][i] == null) S.state.errs.strokes[e.c][i] = 0;
     };
+    (ok ? sfx.ok : sfx.bad)();
     report({ ok, rating, tms, extra: totalMistakes + (hinted ? 100 : 0), errs });
     fb.append(h('div', { class: 'fb-main ' + (ok ? 'good' : 'bad') }, icon(ok ? 'check' : 'x', 26)),
       h('div', { class: 'fb-detail' }, h('a', { class: 'hz-mid', href: linkTo(e.c) }, e.c)));

@@ -1,7 +1,9 @@
 import { h, icon, iconBtn, pyEl, toast, askText, fmtDate } from '../ui.js';
 import { D, entry, loadWords, wordKey, similar, rankTier, charDataLoader, cssVar, allowed, defOf, defText, hintOf, wordGloss } from '../data.js';
-import { S, save, createCollection, toggleInCollection } from '../store.js';
+import { S, save, createCollection, toggleInCollection, toggleWordInCollection, activeCollection, getCollection } from '../store.js';
 import { tile, linkTo, bar } from '../components.js';
+import { overlay, steps, loadChar } from '../strokes.js';
+import { sfx, speak } from '../sound.js';
 import { FACETS, FACET_NAMES, getCard, retr, mastery } from '../srs.js';
 
 const TYPES = { pictophonetic: 'Pictofonético', ideographic: 'Ideográfico', pictographic: 'Pictográfico' };
@@ -17,15 +19,19 @@ export async function render(root, ch) {
   root.append(h('div', { class: 'row between' }, back, h('span', { class: 'mute' }, e.f ? '#' + e.f : '')));
 
   // --- escritura animada ---
-  const box = h('div', { class: 'writer', title: 'Repetir' });
+  const SZ = Math.max(180, Math.min(240, innerWidth - 56));
+  const box = h('div', { class: 'writer', title: 'Repetir', style: { '--sz': SZ + 'px' } });
   const msg = h('div', { class: 'writer-msg' });
   const writer = window.HanziWriter.create(box, ch, {
-    width: 240, height: 240, padding: 14, showOutline: true, showCharacter: false,
+    width: SZ, height: SZ, padding: 14, showOutline: true, showCharacter: false,
     strokeColor: cssVar('--ink'), outlineColor: cssVar('--outline'), radicalColor: cssVar('--accent'),
     highlightColor: cssVar('--accent'), drawingColor: cssVar('--ink'), drawingWidth: 14,
     strokeAnimationSpeed: 1.2, delayBetweenStrokes: 260, charDataLoader,
     onLoadCharDataError: () => { msg.textContent = '·'; },
+    onCorrectStroke: () => sfx.stroke(),
   });
+  let ovl = null;
+  const stepsSec = h('section', { class: 'sec' });
   const loop = () => {
     if (dead || quizzing) return;
     writer.animateCharacter({ onComplete: () => { timer = setTimeout(loop, 1600); } });
@@ -35,19 +41,35 @@ export async function render(root, ch) {
 
   const quizBtn = iconBtn('pen', 'Practicar el trazo', () => {
     if (quizzing) { stopQuiz(); return; }
-    quizzing = true; clearTimeout(timer); quizBtn.classList.add('on'); msg.textContent = '';
+    quizzing = true; clearTimeout(timer); quizBtn.classList.add('on'); msg.textContent = ''; ovl?.classList.add('gone');
     writer.hideCharacter(); writer.showOutline();
     writer.quiz({
       showHintAfterMisses: 2,
-      onMistake: (d) => { msg.textContent = '✗ ' + d.totalMistakes; },
-      onComplete: (d) => { msg.textContent = d.totalMistakes ? '✓ ' + d.totalMistakes + ' ✗' : '✓'; setTimeout(() => { if (quizzing) { stopQuiz(); } }, 1500); },
+      onMistake: (d) => { msg.textContent = '✗ ' + d.totalMistakes; sfx.bad(); },
+      onComplete: (d) => { sfx.ok(); msg.textContent = d.totalMistakes ? '✓ ' + d.totalMistakes + ' ✗' : '✓'; setTimeout(() => { if (quizzing) { stopQuiz(); } }, 1500); },
     });
   });
   function stopQuiz() {
-    quizzing = false; quizBtn.classList.remove('on'); msg.textContent = '';
+    quizzing = false; quizBtn.classList.remove('on'); msg.textContent = ''; ovl?.classList.remove('gone');
     writer.cancelQuiz(); writer.hideCharacter(); loop();
   }
-  root.append(h('div', { class: 'center-col' }, box, msg, h('div', { class: 'row center gap' }, iconBtn('replay', 'Repetir animación', () => { if (!quizzing) { clearTimeout(timer); loop(); } }), quizBtn)));
+  const numBtn = iconBtn('hash', 'Números y flechas de los trazos', () => {
+    S.state.settings.strokeNums = !S.state.settings.strokeNums; save();
+    numBtn.classList.toggle('on', S.state.settings.strokeNums);
+    ovl?.classList.toggle('hide', !S.state.settings.strokeNums);
+    sfx.tap();
+  }, S.state.settings.strokeNums ? 'on' : '');
+  const spkBtn = iconBtn('volume', 'Escuchar', () => { if (!speak(ch)) toast('Sin voz china en este dispositivo'); });
+  root.append(h('div', { class: 'center-col' }, box, msg, h('div', { class: 'row center gap' }, iconBtn('replay', 'Repetir animación', () => { if (!quizzing) { clearTimeout(timer); loop(); } }), numBtn, spkBtn, quizBtn)));
+  root.append(stepsSec);
+  loadChar(ch).then((d) => {
+    if (dead) return;
+    ovl = overlay(d, { pad: 14 });
+    if (!S.state.settings.strokeNums) ovl.classList.add('hide');
+    if (quizzing) ovl.classList.add('gone');
+    box.append(ovl);
+    stepsSec.append(h('h3', {}, 'Orden de los trazos'), steps(d));
+  }).catch(() => {});
 
   // --- lectura / significado ---
   root.append(h('div', { class: 'readings' }, ...e.p.map((p) => pyEl(p, S.state.settings.tones))));
@@ -120,7 +142,16 @@ export async function render(root, ch) {
     if (!ws.length) return;
     wordsSec.append(h('h3', {}, 'Palabras'));
     for (const [s, t, py] of ws) {
-      wordsSec.append(h('div', { class: 'word' }, h('span', { class: 'hzw' }, script === 't' ? t : s), h('span', { class: 'mute' }, py), h('span', { class: 'gloss' }, wordGloss(s))));
+      const wd = script === 't' ? t : s;
+      const inCol = () => !!activeCollection()?.words?.includes(s);
+      const add = h('button', { class: 'tile-btn inl' + (inCol() ? ' on' : ''), type: 'button', title: 'Añadir palabra a la colección', 'aria-label': 'Añadir palabra', onclick: () => {
+        const c = activeCollection({ create: true });
+        const added = toggleWordInCollection(c, s);
+        add.replaceChildren(icon(added ? 'check' : 'plus', 15)); add.classList.toggle('on', added);
+        (added ? sfx.pop : sfx.remove)(); toast((added ? '+ ' : '− ') + c.name);
+      } }, icon(inCol() ? 'check' : 'plus', 15));
+      const spk = h('button', { class: 'tile-btn inl', type: 'button', title: 'Escuchar', 'aria-label': 'Escuchar', onclick: () => { if (!speak(s)) toast('Sin voz china en este dispositivo'); } }, icon('volume', 15));
+      wordsSec.append(h('div', { class: 'word' }, h('span', { class: 'hzw' }, wd), h('span', { class: 'mute' }, py), h('span', { class: 'gloss' }, wordGloss(s)), spk, add));
     }
   });
 

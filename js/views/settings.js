@@ -1,5 +1,6 @@
 import { h, icon, iconBtn, toast, confirmDialog, askPassword, sheet } from '../ui.js';
 import { D } from '../data.js';
+import { sfx } from '../sound.js';
 import { S, save, persist, setPassphrase, isEncrypted, exportBlob, parseImport, replaceState, dbWipe, defaults } from '../store.js';
 
 export async function render(root, { applyTheme }) {
@@ -17,6 +18,7 @@ export async function render(root, { applyTheme }) {
   root.append(
     row('Escritura', seg([['s', 'Simpl.', 'Simplificado'], ['t', 'Trad.', 'Tradicional'], ['both', 'Ambos', 'Simplificado y tradicional']], () => st.script, (v) => { st.script = v; save(); })),
     row('Tonos', seg([[true, '●', 'Colores de tono'], [false, '○', 'Sin color']], () => st.tones, (v) => { st.tones = v; save(); })),
+    row('Sonido', seg([[true, '🔊', 'Sonido activado'], [false, '🔇', 'Silencio']], () => st.sound, (v) => { st.sound = v; save(); if (v) sfx.ok(); })),
     row('Tema', seg([['auto', 'Auto', 'Automático'], ['light', '☀', 'Claro'], ['dark', '☾', 'Oscuro']], () => st.theme, (v) => { st.theme = v; save(); applyTheme(); })));
 
   const rng = (label, min, max, step, get, set, fmt) => {

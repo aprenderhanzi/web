@@ -5,7 +5,10 @@ import { dayKey } from './ui.js';
 
 export { Rating, State };
 export const FACETS = ['p', 'm', 'w']; // p: carácter→pinyin · m: pinyin+significado→carácter · w: escribir
-export const FACET_NAMES = { p: 'Pinyin', m: 'Significado', w: 'Escritura' };
+export const WFACETS = ['wp', 'wm']; // palabras: wp: palabra→pinyin · wm: palabra→significado
+export const FACET_NAMES = { p: 'Pinyin', m: 'Significado', w: 'Escritura', wp: 'Pinyin', wm: 'Significado' };
+export const isWord = (ch) => [...ch].length > 1;
+export const facetsFor = (ch, facets = FACETS) => (isWord(ch) ? WFACETS : facets);
 
 let engine = null, engineR = null;
 const fs = () => {
@@ -21,9 +24,9 @@ export const key = (ch, fc) => ch + '|' + fc;
 export const getCard = (ch, fc) => S.state.cards[key(ch, fc)];
 
 export function ensureCards(ch, facets = FACETS) {
-  for (const fc of facets) if (!getCard(ch, fc)) S.state.cards[key(ch, fc)] = ser(createEmptyCard(new Date()));
+  for (const fc of facetsFor(ch, facets)) if (!getCard(ch, fc)) S.state.cards[key(ch, fc)] = ser(createEmptyCard(new Date()));
 }
-export const hasCards = (ch) => FACETS.some((fc) => getCard(ch, fc));
+export const hasCards = (ch) => facetsFor(ch).some((fc) => getCard(ch, fc));
 
 export function grade(ch, fc, rating, now = new Date()) {
   ensureCards(ch, [fc]);
@@ -42,12 +45,12 @@ export function level(card) {
 }
 /** Dominio 0..1 del carácter (media de retrievability de sus facetas activas), o null si no se ha estudiado. */
 export function mastery(ch, now = Date.now()) {
-  const cs = FACETS.map((f) => getCard(ch, f)).filter(Boolean);
+  const cs = facetsFor(ch).map((f) => getCard(ch, f)).filter(Boolean);
   if (!cs.length || cs.every((c) => c.state === 0)) return null;
   return cs.reduce((a, c) => a + retr(c, now), 0) / cs.length;
 }
 export function charLevel(ch) {
-  const cs = FACETS.map((f) => getCard(ch, f)).filter((c) => c && c.state !== 0);
+  const cs = facetsFor(ch).map((f) => getCard(ch, f)).filter((c) => c && c.state !== 0);
   if (!cs.length) return 'new';
   const m = Math.min(...cs.map((c) => c.stability || 0));
   return m >= 21 ? 'mature' : m >= 7 ? 'young' : 'learning';
@@ -65,7 +68,7 @@ export function bump(map, k, n = 1) { map[k] = (map[k] || 0) + n; }
 export function dueCards(chars, facets, now = Date.now(), horizonMin = 10) {
   const out = [];
   const lim = now + horizonMin * 60000;
-  for (const ch of chars) for (const fc of facets) {
+  for (const ch of chars) for (const fc of facetsFor(ch, facets)) {
     const c = getCard(ch, fc);
     if (c && c.state !== 0 && c.due <= lim) out.push({ ch, fc, due: c.due });
   }

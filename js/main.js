@@ -1,7 +1,8 @@
 import { h, icon } from './ui.js';
 import { loadData } from './data.js';
 import { init as initStore, unlock, S } from './store.js';
-import { dueCount } from './srs.js';
+import { dueCount, streak } from './srs.js';
+import { sfx } from './sound.js';
 
 if (window.top !== window.self) { document.documentElement.innerHTML = ''; throw new Error('frame'); }
 
@@ -17,7 +18,8 @@ const tabs = [
 const nav = h('nav', { class: 'tabs' }, ...tabs.map(([href, ic, title], i) =>
   h('a', { href, title, 'aria-label': title, class: 'tab' }, icon(ic, 24), i === 2 ? badge : null)));
 const settingsLink = h('a', { href: '#/s', class: 'ibtn', title: 'Ajustes', 'aria-label': 'Ajustes' }, icon('sliders'));
-const head = h('header', { class: 'top' }, h('a', { href: '#/', class: 'logo', 'aria-label': 'inicio' }, '字'), settingsLink);
+const streakEl = h('a', { href: '#/a', class: 'streak', title: 'Racha de días', hidden: true }, icon('flame', 18), h('b'));
+const head = h('header', { class: 'top' }, h('a', { href: '#/', class: 'logo', 'aria-label': 'inicio' }, '字'), h('div', { class: 'row gap nomargin' }, streakEl, settingsLink));
 
 export function applyTheme() {
   const t = S.state?.settings.theme || 'auto';
@@ -34,6 +36,8 @@ async function route() {
   let m;
   tabs.forEach(([, , , re], i) => nav.children[i].classList.toggle('on', re.test(hash)));
   settingsLink.classList.toggle('on', hash === '#/s');
+  const sk = S.state ? streak() : 0;
+  streakEl.hidden = !sk; streakEl.lastChild.textContent = sk;
   const due = dueCount();
   badge.hidden = !due; badge.textContent = due > 99 ? '99+' : due;
   let c;
@@ -72,6 +76,7 @@ async function boot() {
   applyTheme();
   app.replaceChildren(head, view, nav);
   addEventListener('hashchange', route);
+  document.addEventListener('pointerdown', (e) => { if (e.target.closest?.('button:not(:disabled), a.tab, .chip, .ibtn')) sfx.tap(); }, { passive: true });
   await route();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
