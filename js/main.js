@@ -17,9 +17,13 @@ const tabs = [
 ];
 const nav = h('nav', { class: 'tabs' }, ...tabs.map(([href, ic, title], i) =>
   h('a', { href, title, 'aria-label': title, class: 'tab' }, icon(ic, 24), h('span', { class: 'lbl' }, title), i === 2 ? badge : null)));
+import { initPwa, canInstall, install, onChange } from './pwa.js';
+
+const installBtn = h('button', { type: 'button', class: 'ibtn lab install', title: 'Instalar la app', hidden: true, onclick: () => install() }, icon('download', 20), h('span', { class: 'lbl' }, 'Instalar'));
+onChange(() => { installBtn.hidden = !canInstall(); });
 const settingsLink = h('a', { href: '#/s', class: 'ibtn lab', title: 'Ajustes', 'aria-label': 'Ajustes' }, icon('sliders', 22), h('span', { class: 'lbl' }, 'Ajustes'));
 const streakEl = h('a', { href: '#/a', class: 'streak', title: 'Racha de días', hidden: true }, icon('flame', 18), h('b'));
-const head = h('header', { class: 'top' }, h('a', { href: '#/', class: 'logo', 'aria-label': 'inicio' }, '字'), h('div', { class: 'row gap nomargin' }, streakEl, settingsLink));
+const head = h('header', { class: 'top' }, h('a', { href: '#/', class: 'logo', 'aria-label': 'inicio' }, '字'), h('div', { class: 'row gap nomargin' }, installBtn, streakEl, settingsLink));
 
 export function applyTheme() {
   const t = S.state?.settings.theme || 'auto';
@@ -78,6 +82,6 @@ async function boot() {
   addEventListener('hashchange', route);
   document.addEventListener('pointerdown', (e) => { if (e.target.closest?.('button:not(:disabled), a.tab, .chip, .ibtn')) sfx.tap(); }, { passive: true });
   await route();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  initPwa();
 }
 boot().catch((e) => { app.replaceChildren(h('p', { class: 'empty' }, '✗ ' + (e && e.message))); console.error(e); });

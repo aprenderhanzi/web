@@ -1,6 +1,7 @@
 import { h, icon, iconBtn, toast, confirmDialog, askPassword, sheet } from '../ui.js';
 import { D } from '../data.js';
 import { sfx, speak } from '../sound.js';
+import { isStandalone, isIOS, canInstall, install, onChange, storageState } from '../pwa.js';
 import { S, save, persist, setPassphrase, isEncrypted, exportBlob, parseImport, replaceState, dbWipe, defaults } from '../store.js';
 
 export async function render(root, { applyTheme }) {
@@ -31,6 +32,30 @@ export async function render(root, { applyTheme }) {
   root.append(
     rng('Nuevos/día', 0, 30, 1, () => st.newPerDay, (v) => (st.newPerDay = v), (v) => v),
     rng('Retención', 0.8, 0.97, 0.01, () => st.retention, (v) => (st.retention = v), (v) => Math.round(v * 100) + '%'));
+
+  // --- app instalable (PWA) ---
+  const appInfo = h('span', { class: 'mute app-info' });
+  const appBtns = h('div', { class: 'row gap' });
+  const drawApp = () => {
+    appBtns.replaceChildren();
+    if (isStandalone()) appInfo.textContent = 'Instalada ✓';
+    else if (canInstall()) { appInfo.textContent = ''; appBtns.append(iconBtn('download', 'Instalar', () => install())); }
+    else if (isIOS()) appInfo.textContent = 'Toca Compartir y «Añadir a pantalla de inicio»';
+    else appInfo.textContent = 'Usa el menú del navegador → «Instalar app»';
+  };
+  drawApp();
+  const off = onChange(drawApp);
+  const store = h('span', { class: 'mute' });
+  const storeBtns = h('div', { class: 'row gap' });
+  const drawStore = async () => {
+    const ss = await storageState();
+    storeBtns.replaceChildren();
+    if (!ss) { store.textContent = '—'; return; }
+    store.textContent = ss.persisted ? 'Protegidos ✓' : 'Pueden borrarse si falta espacio';
+    if (!ss.persisted) storeBtns.append(iconBtn('lock', 'Proteger', async () => { await ss.persist(); drawStore(); }));
+  };
+  drawStore();
+  root.append(row('App', h('div', { class: 'row gap wrap' }, appInfo, appBtns)), row('Datos', h('div', { class: 'row gap wrap' }, store, storeBtns)));
 
   // --- offline completo ---
   const prog = h('span', { class: 'mute' });
@@ -101,4 +126,5 @@ export async function render(root, { applyTheme }) {
   root.append(h('div', { class: 'about' },
     h('p', {}, '0 peticiones externas · datos solo en este dispositivo.'),
     h('p', {}, 'Hanzi Writer (MIT) · HanziLookupJS (LGPL) · Make Me a Hanzi (Arphic/LGPL) · CC-CEDICT (CC BY-SA 4.0) · SUBTLEX-CH · ts-fsrs (MIT). Significados al español: traducción propia a partir de CC-CEDICT y Make Me a Hanzi (3000 caracteres y sus palabras más frecuentes; el resto, en inglés con la marca EN).')));
+  return () => off();
 }
