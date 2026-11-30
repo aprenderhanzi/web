@@ -55,6 +55,7 @@ export function wordIntro(stage, item, next) {
     h('div', { class: 'prompt hz-word' }, i.w),
     pinRow(i.py),
     h('p', { class: 'def' }, shortDef(i.g, 90) || '—', i.en ? h('span', { class: 'en-tag' }, 'EN') : null),
+    ...(D.es.x?.[i.w] || []).map(([zh, py, es]) => h('div', { class: 'example' }, h('div', { class: 'ex-zh' }, zh), py ? h('div', { class: 'ex-py' }, py) : null, h('div', { class: 'ex-es' }, es))),
     h('div', { class: 'ids' }, ...compChars.map((e) => h('a', { class: 'comp', href: linkTo(e.c) }, e.c, h('small', {}, shortDef(defText(e), 14))))),
     h('div', { class: 'row center gap' },
       iconBtn('volume', 'Escuchar', () => { if (!speak(i.w)) toast('Sin voz china en este dispositivo'); }),

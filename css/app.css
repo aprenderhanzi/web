@@ -455,3 +455,7 @@ button, a, .tile, .opt, .chip, .seg button, .tab { touch-action: manipulation; -
 .hsk { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--grad); color: #fff; margin: 2px 0; }
 .hskrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
 .hskrow .chip { min-height: 40px; }
+.example { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; margin: 8px auto 0; max-width: 420px; text-align: left; box-shadow: var(--shadow); }
+.ex-zh { font: 400 20px/1.4 var(--hanzi); }
+.ex-py { font-size: 12px; color: var(--mute); }
+.ex-es { font-size: 14px; margin-top: 2px; }

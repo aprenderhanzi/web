@@ -8,6 +8,7 @@ Esta app es 100% estática y autoalojada. Componentes de terceros incluidos:
 | [HanziLookupJS](https://github.com/gugray/HanziLookupJS) | reconocimiento de escritura a mano (`vendor/hanzilookup.min.js`, `vendor/mmah.json`) | LGPL-3.0 (ver `vendor/LICENSE-hanzilookup-LGPL.txt`) |
 | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) | trazos, descomposición, etimología (`data/strokes/*`, `data/dict.json`) | Arphic Public License (gráficos) / LGPL (diccionario) |
 | [CC-CEDICT](https://cc-cedict.org) | palabras de ejemplo y variantes simplificado/tradicional (`data/words.json`) | CC BY-SA 4.0 |
+| [pwa-jiayou](https://github.com/danibram/pwa-jiayou) (Yanis Zafirópulos / danibram) | glosas en español de ~2 300 palabras HSK, ~160 caracteres y 610 frases de ejemplo ES (`data/es.json`) | MIT; glosas derivadas de CC-CEDICT (CC BY-SA 4.0) |
 | Traducción al español (`data/es.json`) | significados, pistas etimológicas y glosas | derivada de CC-CEDICT / Make Me a Hanzi: CC BY-SA 4.0 |
 | [complete-hsk-vocabulary](https://github.com/drkameleon/complete-hsk-vocabulary) | niveles HSK 1-9, pinyin y orden de frecuencia (`data/lex.json`) | MIT (definiciones de CC-CEDICT, CC BY-SA 4.0) |
 | Diccionario de palabras (`data/lex.json`, `data/lex2.json`) | ~105 000 palabras: HSK + CC-CEDICT, ordenadas por nivel/frecuencia | CC BY-SA 4.0 |
