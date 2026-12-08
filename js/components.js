@@ -40,6 +40,13 @@ export function tile(e, opts = {}) {
   return t;
 }
 
+/** Botón grande de escucha (dictado) + versión lenta. */
+export function ear(play) {
+  return h('div', { class: 'ear' },
+    h('button', { class: 'dict-ear', type: 'button', 'aria-label': 'Escuchar', onclick: () => play(false) }, icon('volume', 44)),
+    iconBtn('volume', 'Más despacio', () => play(true), '', 'Más despacio'));
+}
+
 export function speakBtn(text, cls = '') {
   return h('button', { class: 'tile-act spk ' + cls, type: 'button', title: 'Escuchar', 'aria-label': 'Escuchar', onclick: () => { if (!speak(text)) toast('Sin voz china en este dispositivo'); } }, icon('volume', 18));
 }

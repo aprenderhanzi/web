@@ -6,13 +6,14 @@ const LOG_MAX = 30000;
 
 export const defaults = () => ({
   v: 1,
-  settings: { script: 'both', tones: true, theme: 'auto', newPerDay: 8, retention: 0.9, facets: ['p', 'm', 'w'], sound: true, strokeNums: true, voice: 'f' },
+  settings: { script: 'both', tones: true, theme: 'auto', newPerDay: 8, retention: 0.9, facets: ['p', 'm', 'w'], sound: true, strokeNums: true, voice: 'f', sessionSize: 20, practiceSel: [], dictLevel: 'auto', dictKind: 'mix' },
   collections: [],
   cards: {},
   log: [],
   errs: { tone: {}, kind: {}, chars: {}, strokes: {} },
   daily: {},
   introduced: {},
+  sentLog: [],
   active: null,
 });
 

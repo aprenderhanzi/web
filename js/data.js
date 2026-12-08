@@ -15,7 +15,11 @@ export async function loadData() {
   D.list = await res.json();
   if (es) D.es = es;
   D.ugr = ugr;
-  if (ugr) Object.assign(D.es.w, ugr.g); // glosas del libro del curso (prioridad)
+  if (ugr) {
+    Object.assign(D.es.w, ugr.g); // glosas del libro del curso (prioridad)
+    const byC = new Map(D.list.map((e) => [e.c, e]));
+    for (const [c, o] of Object.entries(ugr.c || {})) { const e = byC.get(c); if (!e) continue; if (o.p) e.p = o.p; if (o.g) D.es.d[c] = o.g; }
+  }
   for (const e of D.list) {
     D.by.set(e.c, e);
     for (const p of e.p) {

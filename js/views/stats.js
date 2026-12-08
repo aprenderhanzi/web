@@ -2,7 +2,7 @@ import { h, svg, icon, shortDef, dayKey } from '../ui.js';
 import { D, entry, allowed } from '../data.js';
 import { S } from '../store.js';
 import { tile, bar, linkTo } from '../components.js';
-import { FACETS, FACET_NAMES, getCard, retr, mastery, charLevel, streak, hasCards } from '../srs.js';
+import { FACETS, ALLF, FACET_NAMES, getCard, retr, mastery, charLevel, streak, hasCards } from '../srs.js';
 
 const DAY = 86400000;
 const median = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -70,9 +70,9 @@ export async function render(root) {
   // ---------- facetas ----------
   const since120 = now - 120 * DAY;
   const fsec = sec('Facetas');
-  for (const f of FACETS) {
-    const rows = log.filter((r) => r[2] === f && r[0] >= since120);
-    const cs = cardEntries.filter(([k]) => k.endsWith('|' + f)).map(([, c]) => c);
+  for (const f of ALLF) {
+    const rows = log.filter((r) => (r[2] === f || r[2] === 'w' + f) && r[0] >= since120);
+    const cs = cardEntries.filter(([k]) => k.endsWith('|' + f) || k.endsWith('|w' + f)).map(([, c]) => c);
     const acc = rows.length ? rows.filter((r) => r[5]).length / rows.length : 0;
     const rr = cs.length ? cs.reduce((a, c) => a + retr(c, now), 0) / cs.length : 0;
     fsec.append(h('div', { class: 'mrow' }, h('span', { class: 'fl' }, FACET_NAMES[f]), bar(rr, 'r' + Math.round(rr * 4)),

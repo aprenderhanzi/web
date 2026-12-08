@@ -4,7 +4,7 @@ import { S, save, createCollection, toggleInCollection, toggleWordInCollection, 
 import { tile, linkTo, bar, toggleBtn, speakBtn } from '../components.js';
 import { overlay, steps, loadChar } from '../strokes.js';
 import { sfx, speak } from '../sound.js';
-import { FACETS, FACET_NAMES, getCard, retr, mastery } from '../srs.js';
+import { FACETS, ALLF, FACET_NAMES, getCard, retr, mastery } from '../srs.js';
 
 const TYPES = { pictophonetic: 'Pictofonético', ideographic: 'Ideográfico', pictographic: 'Pictográfico' };
 const LAYOUT = { '⿰': '⿰', '⿱': '⿱', '⿲': '⿲', '⿳': '⿳', '⿴': '⿴', '⿵': '⿵', '⿶': '⿶', '⿷': '⿷', '⿸': '⿸', '⿹': '⿹', '⿺': '⿺', '⿻': '⿻' };
@@ -96,7 +96,7 @@ export async function render(root, ch) {
   root.append(colRow);
 
   // --- dominio ---
-  const cards = FACETS.map((f) => [f, getCard(ch, f)]).filter(([, c]) => c);
+  const cards = ALLF.map((f) => [f, getCard(ch, f)]).filter(([, c]) => c);
   if (cards.length) {
     const m = mastery(ch);
     const sec = h('section', { class: 'sec' }, h('h3', {}, 'Dominio'));

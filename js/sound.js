@@ -109,7 +109,7 @@ function stopAll() {
   active = [];
   window.speechSynthesis?.cancel();
 }
-async function playClips(voice, clips) {
+async function playClips(voice, clips, rate = 1) {
   const bufs = await Promise.all(clips.map((c) => bufferOf(voice, c.n)));
   stopAll();
   let t = actx.currentTime + 0.03;
@@ -120,10 +120,11 @@ async function playClips(voice, clips) {
     const g = actx.createGain();
     g.gain.value = clips[i].gain;
     src.connect(g); g.connect(actx.destination);
-    if (clips[i].short) src.playbackRate.value = 1.12;
+    const pr = (clips[i].short ? 1.12 : 1) * rate;
+    if (pr !== 1) src.playbackRate.value = pr;
     src.start(t);
     active.push(src);
-    t += Math.max(0.12, b.duration / (clips[i].short ? 1.12 : 1) - (multi ? 0.1 : 0));
+    t += Math.max(0.12, b.duration / pr - (multi ? 0.1 : 0)) + (clips[i].gap || 0);
   });
 }
 
@@ -135,7 +136,7 @@ function bestVoice() {
   const score = (v) => (GOOD.test(v.name) ? 4 : 0) + (/^zh[-_]CN/i.test(v.lang) ? 2 : 0) + (v.localService ? 0 : 1);
   return vs.slice().sort((a, b) => score(b) - score(a))[0];
 }
-function tts(text) {
+function tts(text, rate = 0.85) {
   const ss = window.speechSynthesis;
   if (!ss) return false;
   const v = bestVoice();
@@ -143,24 +144,42 @@ function tts(text) {
   ss.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = v ? v.lang : 'zh-CN'; if (v) u.voice = v;
-  u.rate = 0.85;
+  u.rate = rate;
   ss.speak(u);
   return true;
 }
 
-/** Pronuncia un carácter o palabra. Voz humana grabada si hay clips para todas las sílabas; si no, la voz del dispositivo. */
-export function speak(text) {
+/** Sílabas a partir de pinyin explícito: [{py, ch}] (ch = carácter si el token es de 1 sílaba). Los espacios dentro de py separan sílabas. */
+function syllablesFromPy(items) {
+  const out = [];
+  items.forEach((it, k) => {
+    const parts = it.py.split(/[\s']+/).filter(Boolean);
+    parts.forEach((p, i) => {
+      if (!/^[a-zA-ZüÜāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]+$/.test(p)) return;
+      const { base, tone } = parseSyllable(p);
+      const ch = parts.length === 1 && [...it.ch || ''].length === 1 ? it.ch : '';
+      out.push({ b: base, t: tone, ch, gap: i === parts.length - 1 && k < items.length - 1 ? 0.06 : 0 });
+    });
+  });
+  return out.length ? out : null;
+}
+
+/** Pronuncia un carácter, una palabra o una oración. Voz humana grabada si hay clips para todas las sílabas; si no, la voz del dispositivo.
+ *  opts: { py: [{py, ch}] pinyin explícito (oraciones), slow: más despacio }. */
+export function speak(text, opts = {}) {
   const voice = S.state?.settings?.voice || 'f';
-  const fallback = () => { if (!tts(text)) toast('Sin voz china en este dispositivo'); };
+  const rate = opts.slow ? 0.72 : 1;
+  const fallback = () => { if (!tts(text, opts.slow ? 0.6 : 0.85)) toast('Sin voz china en este dispositivo'); };
   if (voice === 't') { fallback(); return true; }
   unlockAudio();
   (async () => {
     try {
       await loadIdx();
-      const sy = syllablesOf(text);
-      const clips = sy && pickClips(sandhi(sy));
+      const sy = opts.py ? syllablesFromPy(opts.py) : syllablesOf(text);
+      const clips = sy && pickClips(opts.py ? sy : sandhi(sy));
       if (!clips) { return fallback(); }
-      await playClips(voice, clips);
+      sy.forEach((x, i) => { if (clips[i] && x.gap) clips[i].gap = x.gap; });
+      await playClips(voice, clips, rate);
     } catch (e) { console.warn('voz:', e?.message || e); fallback(); }
   })();
   return true;
